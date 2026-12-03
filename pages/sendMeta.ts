@@ -1,7 +1,7 @@
 'use strict';
 
 const auth = require('../src/authentication');
-const { getOrCreateWebhook } = require('./webhookCache');
+const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const { parseUserAgent } = require('./userAgentUtils');
 
 const { getTemplate, render, sanitizeWebhookUsername, canSendInChannel } = require('./utils');
@@ -86,7 +86,7 @@ exports.sendMeta = async function (bot, req, res, channelId) {
             payload.threadId = chnl.id;
         }
 
-        const message = await webhook.send(payload);
+        const message = await sendWithWebhook(webhook, chnl, chnl.guild.id, payload);
         recordSend(chnl, discordID);
 
         if (userAgentStr && message && message.id) {

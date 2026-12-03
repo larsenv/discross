@@ -2,7 +2,7 @@
 const escapeHtml = require('escape-html');
 const auth = require('../src/authentication');
 const { convertEmoji } = require('./emojiConvert');
-const { getOrCreateWebhook } = require('./webhookCache');
+const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const {
     isBotReady,
     isCrossSiteRequest,
@@ -145,7 +145,7 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
                 sendOptions.threadId = channel.id;
             }
 
-            const message = await webhook.send(sendOptions);
+            const message = await sendWithWebhook(webhook, channel, channel.guild.id, sendOptions);
             recordSend(channel, discordID);
 
             const userAgentStr = req.headers['user-agent'];
