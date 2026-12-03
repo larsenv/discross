@@ -10,7 +10,8 @@ const bot = require('./src/bot');
 const connectionHandler = require('./src/connectionHandler');
 const mail = require('./src/mail');
 const sharp = require('sharp');
-const sanitizer = require('path-sanitizer').default;
+// Keeps a request path inside its base directory; callers still verify containment.
+const sanitizer = (p) => path.normalize('/' + p).replace(/^[/\\]+/, '');
 const escapeHtml = require('escape-html');
 const Sentry = require('@sentry/node');
 
