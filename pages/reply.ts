@@ -5,6 +5,7 @@ const { convertEmoji } = require('./emojiConvert');
 const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const {
     isBotReady,
+    isValidSnowflake,
     isCrossSiteRequest,
     resolveMentions,
     resolveNameMentions,
@@ -16,9 +17,12 @@ const {
     render,
     canSendInChannel,
 } = require('./utils');
+const { checkAndMarkNonce, releaseNonce } = require('./messageDedup');
 const { checkSlowMode, recordSend } = require('./slowMode');
 
 exports.replyMessage = async function replyMessage(bot, req, res, args, discordID) {
+    let claimedNonce = null;
+    let delivered = false;
     try {
         // Reject cross-site initiated replies (CSRF); see isCrossSiteRequest.
         if (isCrossSiteRequest(req)) {
@@ -29,10 +33,28 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
             return;
         }
         const parsedurl = new URL(req.url, 'http://localhost');
+        const channelId = parsedurl.searchParams.get('channel') || '';
+        const sessionID = parsedurl.searchParams.get('sessionID') || '';
+        const sessionPart = sessionID ? `?sessionID=${encodeURIComponent(sessionID)}` : '';
+
+        if (!isValidSnowflake(channelId)) {
+            res.writeHead(404, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('channel-not-found', 'misc'));
+            return;
+        }
+
         if (
             parsedurl.searchParams.get('message') !== null &&
             parsedurl.searchParams.get('message') !== ''
         ) {
+            const nonce = parsedurl.searchParams.get('nonce') || '';
+            if (checkAndMarkNonce(nonce)) {
+                res.writeHead(302, { Location: `/channels/${channelId}${sessionPart}#end` });
+                res.end();
+                return;
+            }
+            claimedNonce = nonce;
+
             // Check if bot is connected
             if (!isBotReady(bot)) {
                 res.writeHead(503, { 'Content-Type': 'text/html' });
@@ -40,8 +62,8 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
                 return;
             }
 
-            const channel = await bot.client.channels.fetch(parsedurl.searchParams.get('channel'));
-            if (!channel) {
+            const channel = await bot.client.channels.fetch(channelId).catch(() => null);
+            if (!channel || !channel.guild) {
                 res.writeHead(404, { 'Content-Type': 'text/html' });
                 res.end(getTemplate('channel-not-found', 'misc'));
                 return;
@@ -96,9 +118,19 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
                 canPingEveryone
             );
 
-            const reply_message = await channel.messages.fetch(
-                parsedurl.searchParams.get('reply_message_id')
-            );
+            const replyMessageId = parsedurl.searchParams.get('reply_message_id') || '';
+            const reply_message = isValidSnowflake(replyMessageId)
+                ? await channel.messages.fetch(replyMessageId).catch(() => null)
+                : null;
+            if (!reply_message) {
+                res.writeHead(404, { 'Content-Type': 'text/html' });
+                res.end(
+                    render('misc/error-text', {
+                        MESSAGE: 'Reply target message not found.',
+                    })
+                );
+                return;
+            }
             // Verify the reply message belongs to the channel to prevent reply spoofing
             if (reply_message.channelId !== channel.id) {
                 res.writeHead(400, { 'Content-Type': 'text/html' });
@@ -146,6 +178,7 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
             }
 
             const message = await sendWithWebhook(webhook, channel, channel.guild.id, sendOptions);
+            delivered = true;
             recordSend(channel, discordID);
 
             const userAgentStr = req.headers['user-agent'];
@@ -159,7 +192,7 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
             bot.addToCache(message);
         }
 
-        res.writeHead(302, { Location: `/channels/${parsedurl.searchParams.get('channel')}#end` });
+        res.writeHead(302, { Location: `/channels/${channelId}${sessionPart}#end` });
         res.end();
     } catch (err: any) {
         if (
@@ -180,5 +213,9 @@ exports.replyMessage = async function replyMessage(bot, req, res, args, discordI
                 escapeHtml((err as Error).message || 'Unknown error occurred while replying.')
             )
         );
+    } finally {
+        if (claimedNonce && !delivered) {
+            releaseNonce(claimedNonce);
+        }
     }
 };

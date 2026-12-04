@@ -30,6 +30,15 @@ sub.on('error', () => {});
 /** @type {Map<WebSocket, ClientState>} */
 const clients = new Map();
 
+function safeSend(socket, message) {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    try {
+        socket.send(message);
+    } catch {
+        // Socket closed or errored mid-broadcast; close/error handlers clean it up.
+    }
+}
+
 /**
  * Sends a message to all clients listening to a specific channel.
  * Broadcasts via Redis Pub/Sub to reach all Node.js instances.
@@ -50,8 +59,8 @@ async function sendToAll(message, channel) {
 
     // Fallback: send directly to local connected clients if Redis is offline/failing
     for (const [socket, state] of clients.entries()) {
-        if (state.listenChannel === channel && socket.readyState === WebSocket.OPEN) {
-            socket.send(message);
+        if (state.listenChannel === channel) {
+            safeSend(socket, message);
         }
     }
 }
@@ -66,8 +75,8 @@ sub.psubscribe('channel:*', (err) => {
 sub.on('pmessage', (pattern, redisChannel, message) => {
     const discordChannel = redisChannel.replace('channel:', '');
     for (const [socket, state] of clients.entries()) {
-        if (state.listenChannel === discordChannel && socket.readyState === WebSocket.OPEN) {
-            socket.send(message);
+        if (state.listenChannel === discordChannel) {
+            safeSend(socket, message);
         }
     }
 });
@@ -88,7 +97,7 @@ exports.sendToAll = sendToAll;
  * @returns {Promise<boolean>}
  */
 async function canListenToChannel(discordID, channelID) {
-    if (!channelID) return false;
+    if (!channelID || !/^[0-9]{16,20}$/.test(channelID)) return false;
 
     // Lazy require to avoid a load-time circular dependency (bot.js requires
     // this module). Node resolves the cached module fine at call time.

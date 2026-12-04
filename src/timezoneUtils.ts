@@ -49,11 +49,12 @@ const _systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
  * @returns {string} - Client IP address
  */
 function getClientIP(req) {
-    // Check for common proxy headers
+    // Behind a reverse proxy, the last X-Forwarded-For entry is the one our
+    // own proxy appended; earlier entries can be spoofed by the client.
     const forwarded = req.headers['x-forwarded-for'];
     if (forwarded) {
-        // x-forwarded-for can contain multiple IPs, the first one is the client
-        return forwarded.split(',')[0].trim();
+        const lastHop = String(forwarded).split(',').pop().trim();
+        if (lastHop) return lastHop;
     }
 
     const realIP = req.headers['x-real-ip'];
