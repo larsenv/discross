@@ -222,6 +222,11 @@ const skinToneMapping = {
     '1f3ff': '5',
 };
 
+function sanitizeSkinTone(tone) {
+    if (typeof tone !== 'string') return '';
+    return Object.prototype.hasOwnProperty.call(skinToneMapping, tone) ? tone : '';
+}
+
 function renderEmojiLink(emoji, isCustom, skinTone, animated = false) {
     const code = isCustom ? emoji.id : emoji.code;
     const name = emoji.name;
@@ -329,4 +334,5 @@ module.exports = {
     getSkinToneSelectorHTML,
     getQuickEmojiHTML,
     getExpandedEmojiHTML,
+    sanitizeSkinTone,
 };

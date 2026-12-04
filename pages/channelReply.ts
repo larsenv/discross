@@ -15,6 +15,7 @@ const {
     getQuickEmojiHTML,
     getExpandedEmojiHTML,
     processUnicodeEmojiInText,
+    sanitizeSkinTone,
 } = require('./emojiUtils');
 const notFound = require('./notFound');
 
@@ -110,8 +111,10 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
     } = parseCookies(req);
 
     // Handle Skin Tone
-    const querySkinTone = parsedUrl.searchParams.get('skinTone');
-    const skinTone = querySkinTone !== null ? querySkinTone : cookieSkinTone || '';
+    const rawQuerySkinTone = parsedUrl.searchParams.get('skinTone');
+    const querySkinTone = rawQuerySkinTone !== null ? sanitizeSkinTone(rawQuerySkinTone) : null;
+    const skinTone =
+        querySkinTone !== null ? querySkinTone : sanitizeSkinTone(cookieSkinTone || '');
 
     if (querySkinTone !== null) {
         res.setHeader('Set-Cookie', `emojiSkinTone=${querySkinTone}; Path=/; Max-Age=31536000`);

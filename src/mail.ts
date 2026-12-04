@@ -230,15 +230,25 @@ exports.handleInboundWebhook = async function (req, res) {
             .setFooter({ text: `To: ${toAddress}` })
             .setTimestamp();
 
-        const row = new Discord.ActionRowBuilder().addComponents(
-            new Discord.ButtonBuilder()
-                .setCustomId(`mail_reply:${emailData.from}`)
-                .setLabel('Reply')
-                .setStyle(Discord.ButtonStyle.Primary),
-            new Discord.ButtonBuilder()
-                .setCustomId(`mail_block:${emailData.from}`)
-                .setLabel('Block Sender')
-                .setStyle(Discord.ButtonStyle.Danger),
+        // Discord customId is capped at 100 chars (longest prefix here is "mail_reply_modal:" = 17 chars).
+        const rawFrom = String(from);
+        const angleMatch = rawFrom.match(/<([^<>\s]+@[^<>\s]+)>/);
+        const actionAddr = angleMatch ? angleMatch[1] : rawFrom.trim();
+
+        const row = new Discord.ActionRowBuilder();
+        if (actionAddr && actionAddr.length <= 83) {
+            row.addComponents(
+                new Discord.ButtonBuilder()
+                    .setCustomId(`mail_reply:${actionAddr}`)
+                    .setLabel('Reply')
+                    .setStyle(Discord.ButtonStyle.Primary),
+                new Discord.ButtonBuilder()
+                    .setCustomId(`mail_block:${actionAddr}`)
+                    .setLabel('Block Sender')
+                    .setStyle(Discord.ButtonStyle.Danger)
+            );
+        }
+        row.addComponents(
             new Discord.ButtonBuilder()
                 .setCustomId(`mail_delete`)
                 .setLabel('Delete')

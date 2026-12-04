@@ -4,6 +4,8 @@ const auth = require('../src/authentication');
 const { convertEmoji } = require('./emojiConvert');
 const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const {
+    isBotReady,
+    isValidSnowflake,
     resolveMentions,
     resolveNameMentions,
     buildAllowedMentions,
@@ -27,6 +29,9 @@ function decodeBmpToRgba(bmpBuf) {
 
     if (bpp !== 24 && bpp !== 32) {
         throw new Error('Unsupported BMP bpp: ' + bpp);
+    }
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096 || offset >= bmpBuf.length) {
+        throw new Error(`Invalid BMP dimensions: ${width}x${height}`);
     }
 
     const bytesPerPixel = bpp / 8;
@@ -63,8 +68,25 @@ exports.sendDrawing = async function sendDrawing(bot, req, res, args, discordID,
                 ? urlQuery
                 : Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
 
+        if (!isBotReady(bot)) {
+            res.writeHead(503, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('bot-not-connected', 'misc'));
+            return;
+        }
+
+        if (!parsedurl.channel || !isValidSnowflake(parsedurl.channel)) {
+            res.writeHead(404, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('invalid-channel', 'misc'));
+            return;
+        }
+
         // Allow sending drawings with or without a message
-        const channel = await bot.client.channels.fetch(parsedurl.channel);
+        const channel = await bot.client.channels.fetch(parsedurl.channel).catch(() => null);
+        if (!channel || !channel.guild) {
+            res.writeHead(404, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('invalid-channel', 'misc'));
+            return;
+        }
 
         const member = await channel.guild.members.fetch(discordID).catch((err) => {
             console.error(`[sendDrawing] failed to fetch member:`, err);
@@ -109,13 +131,17 @@ exports.sendDrawing = async function sendDrawing(bot, req, res, args, discordID,
 
         // Process mentions only if there's a message
         const canPingEveryone = canMentionEveryoneIn(member, channel);
-        const processedmessage = rawMsg
+        const rawProcessedMessage = rawMsg
             ? resolveNameMentions(
                   await resolveMentions(rawMsg, channel.guild),
                   channel.guild,
                   canPingEveryone
               )
             : rawMsg;
+        const processedmessage =
+            rawProcessedMessage && rawProcessedMessage.length > 2000
+                ? rawProcessedMessage.substring(0, 2000)
+                : rawProcessedMessage;
 
         const base64Data = parsedurl.drawinginput;
 

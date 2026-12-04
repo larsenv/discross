@@ -12,7 +12,7 @@ const {
     sanitizeWebhookUsername,
     getTemplate,
 } = require('./utils');
-const { checkAndMarkNonce } = require('./messageDedup');
+const { checkAndMarkNonce, releaseNonce } = require('./messageDedup');
 const { verifyCaptchaPass } = require('./guestCaptcha');
 const { isNsfwChannel } = require('./nsfwUtils');
 const { checkSlowMode, recordSend } = require('./slowMode');
@@ -90,48 +90,67 @@ exports.guestSend = async function guestSend(bot, req, res) {
             return;
         }
 
-        // Webhook sends bypass Discord's own slow mode, so enforce it here.
-        // Guests have no Discord account, so key by client IP instead.
-        const guestSenderKey = `guest:${getClientIP(req)}`;
-        const slowModeCheck = checkSlowMode(channel, guestSenderKey, null);
-        if (!slowModeCheck.allowed) {
-            res.writeHead(429, { 'Content-Type': 'text/html' });
-            res.end(
-                `This channel is in slow mode. Please wait ${slowModeCheck.retryAfterSeconds}s before sending another message.`
-            );
+        let delivered = false;
+        try {
+            // Webhook sends bypass Discord's own slow mode, so enforce it here.
+            // Guests have no Discord account, so key by client IP instead.
+            const guestSenderKey = `guest:${getClientIP(req)}`;
+            const slowModeCheck = checkSlowMode(channel, guestSenderKey, null);
+            if (!slowModeCheck.allowed) {
+                res.writeHead(429, { 'Content-Type': 'text/html' });
+                res.end(
+                    `This channel is in slow mode. Please wait ${slowModeCheck.retryAfterSeconds}s before sending another message.`
+                );
+                return;
+            }
+
+            const convertedMessage = convertEmoji(rawMessage);
+            const processedMessage =
+                convertedMessage.length > 2000
+                    ? convertedMessage.substring(0, 2000)
+                    : convertedMessage;
+            const webhook = await getOrCreateWebhook(channel, channel.guild.id);
+
+            // Use the bot's avatar as the guest profile picture
+            const avatarURL = bot.client.user.displayAvatarURL({ extension: 'png', size: 128 });
+
+            const sendOptions: any = {
+                content: processedMessage,
+                username: sanitizeWebhookUsername((guestName || 'Guest') + ' (guest)'),
+                avatarURL: avatarURL,
+                // Guests are unauthenticated, so block ALL pings (users, roles,
+                // @everyone/@here). (`disableEveryone` was the discord.js v11 option
+                // and is silently ignored by v14.)
+                allowedMentions: { parse: [] },
+            };
+            if (channel.isThread()) {
+                sendOptions.threadId = channel.id;
+            }
+            const message = await sendWithWebhook(webhook, channel, channel.guild.id, sendOptions);
+            delivered = true;
+            recordSend(channel, guestSenderKey);
+
+            const userAgent = req.headers['user-agent'];
+            if (userAgent && message && message.id) {
+                auth.queryRun(
+                    'INSERT OR REPLACE INTO message_user_agents (messageID, userAgent) VALUES (?, ?)',
+                    [message.id, userAgent]
+                );
+            }
+
+            bot.addToCache(message);
+        } catch (err) {
+            console.error('Error sending guest message:', err);
+            if (!res.headersSent) {
+                res.writeHead(500, { 'Content-Type': 'text/html' });
+                res.end(getTemplate('generic-error', 'misc'));
+            }
             return;
+        } finally {
+            if (nonce && !delivered) {
+                releaseNonce(nonce);
+            }
         }
-
-        const processedMessage = convertEmoji(rawMessage);
-        const webhook = await getOrCreateWebhook(channel, channel.guild.id);
-
-        // Use the bot's avatar as the guest profile picture
-        const avatarURL = bot.client.user.displayAvatarURL({ extension: 'png', size: 128 });
-
-        const sendOptions: any = {
-            content: processedMessage,
-            username: sanitizeWebhookUsername((guestName || 'Guest') + ' (guest)'),
-            avatarURL: avatarURL,
-            // Guests are unauthenticated, so block ALL pings (users, roles,
-            // @everyone/@here). (`disableEveryone` was the discord.js v11 option
-            // and is silently ignored by v14.)
-            allowedMentions: { parse: [] },
-        };
-        if (channel.isThread()) {
-            sendOptions.threadId = channel.id;
-        }
-        const message = await sendWithWebhook(webhook, channel, channel.guild.id, sendOptions);
-        recordSend(channel, guestSenderKey);
-
-        const userAgent = req.headers['user-agent'];
-        if (userAgent && message && message.id) {
-            auth.queryRun(
-                'INSERT OR REPLACE INTO message_user_agents (messageID, userAgent) VALUES (?, ?)',
-                [message.id, userAgent]
-            );
-        }
-
-        bot.addToCache(message);
     }
 
     res.writeHead(302, { Location: '/channels/' + channelId });

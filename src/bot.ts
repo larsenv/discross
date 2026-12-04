@@ -378,6 +378,13 @@ client.on('interactionCreate', async (interaction) => {
                 await interaction.showModal(modal);
             } else if (customId.startsWith('mail_reply:')) {
                 const replyTo = customId.split(':').slice(1).join(':');
+                if (!replyTo || replyTo.length > 83) {
+                    return interaction.reply({
+                        content:
+                            'Cannot reply via button: sender address is too long. Reply directly to this DM instead.',
+                        flags: Discord.MessageFlags.Ephemeral,
+                    });
+                }
                 const modal = new Discord.ModalBuilder()
                     .setCustomId(`mail_reply_modal:${replyTo}`)
                     .setTitle(`Reply to ${replyTo.substring(0, 20)}`);

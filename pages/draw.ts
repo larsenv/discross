@@ -51,14 +51,17 @@ exports.processDraw = async function processDraw(bot, req, res, args, discordID)
     const urlImages = parsedUrl.searchParams.get('images');
     const urlEmoji = parsedUrl.searchParams.get('emoji');
     const urlExpanded = parsedUrl.searchParams.get('expanded');
-    const querySkinTone = parsedUrl.searchParams.get('skinTone');
+    const { sanitizeSkinTone } = require('./emojiUtils');
+    const rawQuerySkinTone = parsedUrl.searchParams.get('skinTone');
+    const querySkinTone = rawQuerySkinTone !== null ? sanitizeSkinTone(rawQuerySkinTone) : null;
 
     const {
         whiteThemeCookie,
         images: imagesCookieForParam,
         skinTone: cookieSkinTone,
     } = parseCookies(req);
-    const skinTone = querySkinTone !== null ? querySkinTone : cookieSkinTone || '';
+    const skinTone =
+        querySkinTone !== null ? querySkinTone : sanitizeSkinTone(cookieSkinTone || '');
 
     // Build combined URL params for links — only include preference params when the
     // corresponding cookie is absent (i.e. the browser doesn't support cookies)

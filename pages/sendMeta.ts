@@ -4,15 +4,34 @@ const auth = require('../src/authentication');
 const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const { parseUserAgent } = require('./userAgentUtils');
 
-const { getTemplate, render, sanitizeWebhookUsername, canSendInChannel } = require('./utils');
+const {
+    getTemplate,
+    render,
+    sanitizeWebhookUsername,
+    canSendInChannel,
+    isBotReady,
+    isCrossSiteRequest,
+} = require('./utils');
 const { checkSlowMode, recordSend } = require('./slowMode');
 
 exports.sendMeta = async function (bot, req, res, channelId) {
+    if (isCrossSiteRequest(req)) {
+        res.writeHead(403, { 'Content-Type': 'text/html' });
+        res.end(render('misc/error-text', { MESSAGE: 'Request blocked for security reasons.' }));
+        return;
+    }
+
     const discordID = await auth.checkAuth(req, res);
     if (!discordID) return;
 
+    if (!isBotReady(bot)) {
+        res.writeHead(503, { 'Content-Type': 'text/html' });
+        res.end(getTemplate('bot-not-connected', 'misc'));
+        return;
+    }
+
     const chnl = await bot.client.channels.fetch(channelId).catch(() => undefined);
-    if (!chnl) {
+    if (!chnl || !chnl.guild) {
         res.writeHead(404, { 'Content-Type': 'text/html' });
         res.end(getTemplate('channel-not-found', 'misc'));
         return;
@@ -25,6 +44,7 @@ exports.sendMeta = async function (bot, req, res, channelId) {
 
         const member = await chnl.guild.members.fetch(discordID).catch(() => null);
         if (!(await canSendInChannel(member, chnl, discordID))) {
+            res.writeHead(403, { 'Content-Type': 'text/html' });
             res.end(
                 render('misc/error-text', {
                     MESSAGE: "You don't have permission to do that!",
@@ -73,7 +93,7 @@ exports.sendMeta = async function (bot, req, res, channelId) {
                     color: 0x5865f2,
                     title: 'Discross',
                     url: 'http://discross.net/',
-                    description: resolvedMsg || '\u200b',
+                    description: resolvedMsg ? String(resolvedMsg).slice(0, 4096) : '\u200b',
                     footer: {
                         text: footerText,
                         icon_url: clientIcon,
@@ -96,8 +116,7 @@ exports.sendMeta = async function (bot, req, res, channelId) {
             );
         }
 
-        const urlSessionID =
-            new URL(req.url, 'http://localhost').searchParams.get('sessionID') || '';
+        const urlSessionID = parsedurl.searchParams.get('sessionID') || '';
         const sessionParam = urlSessionID ? '?sessionID=' + encodeURIComponent(urlSessionID) : '';
 
         res.writeHead(302, {
