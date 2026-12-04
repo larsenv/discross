@@ -106,6 +106,10 @@ const client = new Discord.Client({
     }),
 });
 
+client.on('error', (err) => {
+    console.error('Discord client error:', err);
+});
+
 client.on('clientReady', async () => {
     console.info(`Logged in as ${client.user.tag}!`);
     client.user?.setPresence({
@@ -627,7 +631,7 @@ client.on('messageCreate', async function (msg) {
             ) {
                 const embed = referencedMessage.embeds[0];
                 const footerText = embed.footer ? embed.footer.text : '';
-                if (footerText.startsWith('To: ')) {
+                if (footerText.startsWith('To: ') && embed.author?.name) {
                     const replyTo = embed.author.name;
                     const subject = `Re: ${embed.title || 'Email'}`;
                     const body = msg.content;
