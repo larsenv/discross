@@ -11,6 +11,7 @@ const {
     canSendInChannel,
     isBotReady,
     isCrossSiteRequest,
+    isValidSnowflake,
 } = require('./utils');
 const { checkSlowMode, recordSend } = require('./slowMode');
 
@@ -30,7 +31,9 @@ exports.sendMeta = async function (bot, req, res, channelId) {
         return;
     }
 
-    const chnl = await bot.client.channels.fetch(channelId).catch(() => undefined);
+    const chnl = isValidSnowflake(channelId)
+        ? await bot.client.channels.fetch(channelId).catch(() => undefined)
+        : undefined;
     if (!chnl || !chnl.guild) {
         res.writeHead(404, { 'Content-Type': 'text/html' });
         res.end(getTemplate('channel-not-found', 'misc'));

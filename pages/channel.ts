@@ -54,7 +54,9 @@ exports.processChannel = async function processChannel(bot, req, res, args, disc
     }
 
     const clientTimezone = getTimezoneFromIP(req),
-        chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+        chnl = isValidSnowflake(args[2])
+            ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+            : undefined;
 
     if (!chnl) return notFound.serve404(req, res, 'Invalid channel.', '/', 'Back to Home');
 

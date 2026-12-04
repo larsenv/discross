@@ -35,6 +35,7 @@ const {
     buildEmojiExpandUrl,
     getTemplate,
     generateSEOMetadata,
+    isValidSnowflake,
 } = require('./utils');
 
 // Templates for viewing messages in a channel (Reply Context)
@@ -153,7 +154,9 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
             return;
         }
 
-        const chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+        const chnl = isValidSnowflake(args[2])
+            ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+            : undefined;
 
         if (chnl) {
             const botMember = await chnl.guild.members.fetch(bot.client.user.id).catch(() => null);

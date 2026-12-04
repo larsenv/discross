@@ -13,6 +13,7 @@ const {
     loadAndRenderPageTemplate,
     getTemplate,
     generateSEOMetadata,
+    isValidSnowflake,
 } = require('./utils');
 
 const channel_template = loadAndRenderPageTemplate('pins');
@@ -50,7 +51,9 @@ exports.processPins = async function processPins(bot, req, res, args, discordID)
         return;
     }
 
-    const chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+    const chnl = isValidSnowflake(args[2])
+        ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+        : undefined;
 
     if (!chnl) {
         return notFound.serve404(req, res, 'Invalid channel.', '/', 'Back to Home');
