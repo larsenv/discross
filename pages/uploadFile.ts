@@ -323,7 +323,7 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         let webhook;
                         try {
                             webhook = await getOrCreateWebhook(channel, channel.guild.id);
-                            if (webhook.channelId !== channel.id) {
+                            if (!channel.isThread() && webhook.channelId !== channel.id) {
                                 await webhook.edit({ channel: channel.id });
                             }
                         } catch (err) {
