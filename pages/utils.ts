@@ -67,7 +67,14 @@ function clearTemplateCache() {
 function watchTemplateFiles() {
     for (const dir of ['pages/templates', 'pages/static/js']) {
         try {
-            fs.watch(dir, { recursive: true, persistent: false }, clearTemplateCache);
+            const watcher = fs.watch(
+                dir,
+                { recursive: true, persistent: false },
+                clearTemplateCache
+            );
+            watcher.on('error', (err) => {
+                console.error(`Template watcher error for ${dir}:`, err);
+            });
         } catch (err) {
             console.error(`Failed to watch ${dir} for template changes:`, err);
         }

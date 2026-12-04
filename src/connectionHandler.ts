@@ -216,6 +216,9 @@ async function processMessage(ws, state, message) {
 exports.startWsServer = function (server) {
     // Clients only ever send short AUTH/LISTEN/RECONNECT commands.
     const wss = new WebSocket.Server({ server, maxPayload: 4 * 1024 });
+    wss.on('error', (err) => {
+        console.error('WebSocket server error:', err);
+    });
     wss.on('connection', function connection(ws) {
         /** @type {ClientState} */
         const state = {

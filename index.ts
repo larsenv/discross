@@ -322,10 +322,13 @@ function setupFileWatchers() {
 
     const pagesDir = path.resolve('pages');
     try {
-        fs.watch(pagesDir, { recursive: true }, (eventType, filename) => {
+        const watcher = fs.watch(pagesDir, { recursive: true }, (eventType, filename) => {
             if (!filename) return;
             staticFileCache.delete(path.join(pagesDir, filename));
             console.log('Hot-reload:', filename);
+        });
+        watcher.on('error', (err) => {
+            console.error('Hot-reload watcher error:', err);
         });
     } catch (err) {
         console.error('Failed to watch pages/:', err);
