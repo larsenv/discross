@@ -30,6 +30,8 @@ exports.toggleTheme = function toggleTheme(req, res) {
             req.headers.referer ||
             '/';
         const refererUrl = new URL(returnTarget, 'http://dummy.local');
+        const sid = parsedUrl.searchParams.get('sessionID');
+        if (sid) refererUrl.searchParams.set('sessionID', sid);
         refererUrl.searchParams.set('theme', String(nextTheme));
         const location = toLocalPath(refererUrl.pathname + refererUrl.search);
 

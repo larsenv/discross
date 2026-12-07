@@ -436,6 +436,8 @@ exports.processServer = async function (bot, req, res, args, discordID) {
         response = response
             .split('{$SIMPLE_MODE_JOIN}')
             .join(sessionParam ? '&amp;' : '?')
+            .split('{$RETURN_PATH}')
+            .join(encodeURIComponent(new URL(req.url, 'http://localhost').pathname))
             .split('{$SIMPLE_MODE_NEXT}')
             .join(simpleToggleMode(req))
             .split('{$SIMPLE_TOGGLE_LABEL}')
