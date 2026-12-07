@@ -181,9 +181,10 @@ exports.handleInboundWebhook = async function (req, res) {
     const toAddresses = Array.isArray(to) ? to : [to];
 
     for (const toAddress of toAddresses) {
-        const [prefix, domain] = toAddress.split('@');
+        // "Name <prefix@domain>" and mixed-case addresses are both normal.
+        const [prefix, domain] = auth.bareEmail(toAddress).split('@');
 
-        if (domain !== EMAIL_DOMAIN) continue;
+        if (domain !== EMAIL_DOMAIN.toLowerCase()) continue;
 
         const user = auth.getMailUserByEmail(prefix);
         if (!user) {
@@ -196,7 +197,7 @@ exports.handleInboundWebhook = async function (req, res) {
             continue; // User opted out
         }
 
-        if (auth.isMailBlocked(user.discordID, from)) {
+        if (auth.isMailBlocked(user.discordID, auth.bareEmail(from))) {
             console.log(`Email from ${from} is blocked by user ${prefix}`);
             continue;
         }

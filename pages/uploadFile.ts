@@ -96,6 +96,8 @@ function uploadAttempt(filePath, fileSize, head, tail, boundary) {
 
         req.write(head);
         const stream = fs.createReadStream(filePath);
+        // Free the file handle however the attempt ends (early reply, timeout, error).
+        req.on('close', () => stream.destroy());
         stream.on('error', (err) => {
             req.destroy();
             settle(reject, new Error(`Failed to read file: ${err.message}`));

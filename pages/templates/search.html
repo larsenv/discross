@@ -46,13 +46,13 @@
                   <tr class="wrap-row">
                     <td colspan="2" style="padding-top: 8px">
                       <font size="3" face="'rodin', Arial, Helvetica, sans-serif" color="#dddddd">Search engine:</font><br />
-                      <label style="font-size: 14px">
+                      <label style="font-size: 14px; display: block; margin: 4px 0; font-weight: normal">
                         <input type="radio" name="engine" value="duckduckgo" {$DUCKDUCKGO_CHECKED} />
                         DuckDuckGo <font size="2" color="#72767d">(for old browsers)</font> </label><br />
-                      <label style="font-size: 14px">
+                      <label style="font-size: 14px; display: block; margin: 4px 0; font-weight: normal">
                         <input type="radio" name="engine" value="wiby" {$WIBY_CHECKED} /> Wiby.me
                         <font size="2" color="#72767d">(for classic sites)</font> </label><br />
-                      <label style="font-size: 14px">
+                      <label style="font-size: 14px; display: block; margin: 4px 0; font-weight: normal">
                         <input type="radio" name="engine" value="google" {$GOOGLE_CHECKED} /> Google
                         <font size="2" color="#72767d">(for modern browsers)</font>
                       </label>
@@ -69,12 +69,16 @@
                 <table cellpadding="0" cellspacing="4">
                   <tr class="wrap-row">
                     <td>
-                      <select name="dguild" style="padding: 8px; background: #222327; color: #dddddd; border: none; font-family: 'rodin', Arial, Helvetica, sans-serif; font-size: 15px;" {$DISCORD_SEARCH_DISABLED}>
+                      <select name="dguild" onchange="window.location.href='/search?dguild=' + encodeURIComponent(this.value) + '&amp;sessionID={$SESSION_ID}'" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
                         {$SERVER_OPTIONS}
                       </select>
                     </td>
-                    <td style="padding-left: 8px">
-                      <div style="padding: 8px 12px; background: #222327; display: block; width: 100%"><input type="text" name="dchannel" value="{$DISCORD_CHANNEL_VALUE}" placeholder="Channel (optional)" {$DISCORD_SEARCH_DISABLED} style="color: #dddddd; background: #222327; border: none; width: 140px; outline: none; font-family: 'rodin', Arial, Helvetica, sans-serif; font-size: 15px;" /></div>
+                  </tr>
+                  <tr class="wrap-row">
+                    <td>
+                      <select name="dchannel" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
+                        {$CHANNEL_OPTIONS}
+                      </select>
                     </td>
                   </tr>
                   <tr class="wrap-row">

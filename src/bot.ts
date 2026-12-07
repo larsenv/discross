@@ -477,7 +477,13 @@ client.on('interactionCreate', async (interaction) => {
                         flags: Discord.MessageFlags.Ephemeral,
                     });
                 }
-                auth.setMailUser(interaction.user.id, res.email_prefix, 1);
+                const saved = auth.setMailUser(interaction.user.id, res.email_prefix, 1);
+                if (!saved.success) {
+                    return interaction.reply({
+                        content: `The email prefix \`${res.email_prefix}\` was taken before you finished. Please register again with another one.`,
+                        flags: Discord.MessageFlags.Ephemeral,
+                    });
+                }
                 await interaction.reply({
                     content: `Successfully registered \`${res.email_prefix}@mail.discross.net\`! You are now opted in to receive emails.`,
                     flags: Discord.MessageFlags.Ephemeral,

@@ -332,39 +332,47 @@ function validateUsername(username) {
             'The username must be alphanumeric and can only contain dots (.) or underscores (_).'
         );
     }
+    // The username column has numeric affinity, so SQLite would store "007" as 7
+    // and "1e5" as 100000. Refuse names that look like numbers.
+    if (username && Number.isFinite(Number(username))) {
+        errors.push('The username cannot look like a number (add a letter).');
+    }
     return { valid: errors.length === 0, errors };
 }
 
 // --- Core Authentication Exports ---
 
 exports.createUser = async function (discordID, username, password) {
-    const usernameMatch = querySingle('SELECT DISTINCT * FROM users WHERE username=?', [username]);
-    if (usernameMatch) {
-        return { status: 'error', reason: 'An account with that username exists!' };
-    }
     const usernameValidation = validateUsername(username);
     if (!usernameValidation.valid) {
         return { status: 'error', reason: usernameValidation.errors.join('\n') };
     }
-    const discordMatch = querySingle('SELECT DISTINCT * FROM users WHERE discordID=?', [discordID]);
+    const tested = validatePassword(password);
+    if (!tested.strong) {
+        return { status: 'error', reason: tested.errors.join('\n') };
+    }
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    // The duplicate checks and the insert run together with no await between
+    // them: checking before the (slow) hash let two requests both pass.
+    const usernameMatch = querySingle('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', [
+        username,
+    ]);
+    if (usernameMatch) {
+        return { status: 'error', reason: 'An account with that username exists!' };
+    }
+    const discordMatch = querySingle('SELECT 1 FROM users WHERE discordID=?', [discordID]);
     if (discordMatch) {
         return {
             status: 'error',
             reason: "There's already an account linked to that Discord account!\nTry resetting your password on the login page.",
         };
     }
-    const tested = validatePassword(password);
-    if (tested.strong) {
-        const hashedPassword = await bcrypt.hash(password, saltRounds);
-        queryRun('INSERT INTO users (discordID, username, hashedPassword) VALUES (?,?,?)', [
-            discordID,
-            username,
-            hashedPassword,
-        ]);
-        return { status: 'success' };
-    } else {
-        return { status: 'error', reason: tested.errors.join('\n') };
-    }
+    queryRun('INSERT INTO users (discordID, username, hashedPassword) VALUES (?,?,?)', [
+        discordID,
+        username,
+        hashedPassword,
+    ]);
+    return { status: 'success' };
 };
 
 exports.login = async function (username, password, totpToken, req) {
@@ -1044,10 +1052,15 @@ exports.verifyPasskey = async function (discordID, type, response) {
             return { success: false, error: 'Passkey verification failed.' };
         }
 
-        queryRun(
-            'INSERT OR REPLACE INTO passkeys (discordID, credentialID, publicKey, counter) VALUES (?,?,?,?)',
+        const saved = queryRun(
+            // Re-registering one's own credential updates it; a credential ID that
+            // belongs to another account is never taken over.
+            'INSERT INTO passkeys (discordID, credentialID, publicKey, counter) VALUES (?,?,?,?) ' +
+                'ON CONFLICT(credentialID) DO UPDATE SET publicKey=excluded.publicKey, counter=excluded.counter ' +
+                'WHERE passkeys.discordID=excluded.discordID',
             [discordID, result.credentialId, result.publicKeyDer, result.signCount]
         );
+        if (!saved.changes) return { success: false, error: 'That passkey is already registered.' };
         return { success: true };
     } else {
         // The login client nests the assertion under `response.response`.
@@ -1104,14 +1117,19 @@ exports.getMailUser = function (discordID) {
 };
 
 exports.getMailUserByEmail = function (email_prefix) {
-    return querySingle('SELECT * FROM mail_users WHERE email_prefix=?', [email_prefix]);
+    return querySingle('SELECT * FROM mail_users WHERE email_prefix=?', [
+        String(email_prefix).toLowerCase(),
+    ]);
 };
 
 exports.setMailUser = function (discordID, email_prefix, active = 1) {
     try {
+        // Not INSERT OR REPLACE: that would delete another account's row when the
+        // prefix (UNIQUE) is already theirs. A taken prefix fails the insert instead.
         queryRun(
-            'INSERT OR REPLACE INTO mail_users (discordID, email_prefix, active) VALUES (?, ?, ?)',
-            [discordID, email_prefix, active]
+            'INSERT INTO mail_users (discordID, email_prefix, active) VALUES (?, ?, ?) ' +
+                'ON CONFLICT(discordID) DO UPDATE SET email_prefix=excluded.email_prefix, active=excluded.active',
+            [discordID, String(email_prefix).toLowerCase(), active]
         );
         return { success: true };
     } catch (err) {
@@ -1159,17 +1177,20 @@ exports.isMailBlocked = function (discordID, checkEmail) {
     return !!match;
 };
 
+/** The bare address from a "Name <addr>" header value, lowercased. */
+exports.bareEmail = function (value) {
+    const raw = String(value || '');
+    const angle = raw.match(/<([^<>\s]+@[^<>\s]+)>/);
+    return (angle ? angle[1] : raw.trim()).toLowerCase();
+};
+
 exports.createMailVerificationCode = function (discordID, email_prefix, backup_email) {
     const time = unixTime();
     queryRun('DELETE FROM mail_verifications WHERE NOT expires > ?', [time]);
 
-    const existing = querySingle(
-        'SELECT code FROM mail_verifications WHERE discordID=? AND expires > ?',
-        [discordID, time]
-    );
-    if (existing) {
-        return existing.code;
-    }
+    // A new request replaces any pending one, so the prefix and backup address
+    // that get verified are the ones just asked for.
+    queryRun('DELETE FROM mail_verifications WHERE discordID=?', [discordID]);
 
     // 6 digit code for email verification
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
