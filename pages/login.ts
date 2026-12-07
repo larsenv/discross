@@ -12,6 +12,7 @@ const {
     toLocalPath,
 } = require('./utils');
 
+const { simpleToggleLabel, simpleToggleMode } = require('./retroHtml');
 const login_template = loadAndRenderPageTemplate('login', 'auth');
 const logged_out_template = getTemplate('logged-out', 'index');
 
@@ -44,6 +45,8 @@ exports.processLogin = async function (bot, req, res, args) {
             ERROR: errorHtml,
             WHITE_THEME_ENABLED: getPageThemeAttr(req),
             PAGE_TITLE: pageTitle,
+            SIMPLE_MODE_NEXT: simpleToggleMode(req),
+            SIMPLE_TOGGLE_LABEL: simpleToggleLabel(req),
             SEO_METADATA: generateSEOMetadata(req, {
                 title: pageTitle,
                 description: 'Login to your Discross account to access Discord on any device.',

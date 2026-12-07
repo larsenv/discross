@@ -23,6 +23,7 @@ const {
 // Templates for viewing the channels in a server
 const server_template = loadAndRenderPageTemplate('server');
 
+const { simpleToggleLabel, simpleToggleMode } = require('./retroHtml');
 const server_list_only_template = getTemplate('server-list-only', 'server');
 const sync_warning_template = getTemplate('sync-warning', 'server');
 const no_images_warning_template = getTemplate('no-images-warning', 'server');
@@ -432,6 +433,13 @@ exports.processServer = async function (bot, req, res, args, discordID) {
 
         // Inject URL parameters into template links
         response = response.split('{$SESSION_PARAM}').join(sessionParam);
+        response = response
+            .split('{$SIMPLE_MODE_JOIN}')
+            .join(sessionParam ? '&amp;' : '?')
+            .split('{$SIMPLE_MODE_NEXT}')
+            .join(simpleToggleMode(req))
+            .split('{$SIMPLE_TOGGLE_LABEL}')
+            .join(simpleToggleLabel(req));
 
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end(response);
