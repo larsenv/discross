@@ -15,6 +15,7 @@ const {
     getQuickEmojiHTML,
     getExpandedEmojiHTML,
     processUnicodeEmojiInText,
+    sanitizeSkinTone,
 } = require('./emojiUtils');
 const notFound = require('./notFound');
 
@@ -34,6 +35,7 @@ const {
     buildEmojiExpandUrl,
     getTemplate,
     generateSEOMetadata,
+    isValidSnowflake,
 } = require('./utils');
 
 // Templates for viewing messages in a channel (Reply Context)
@@ -110,8 +112,10 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
     } = parseCookies(req);
 
     // Handle Skin Tone
-    const querySkinTone = parsedUrl.searchParams.get('skinTone');
-    const skinTone = querySkinTone !== null ? querySkinTone : cookieSkinTone || '';
+    const rawQuerySkinTone = parsedUrl.searchParams.get('skinTone');
+    const querySkinTone = rawQuerySkinTone !== null ? sanitizeSkinTone(rawQuerySkinTone) : null;
+    const skinTone =
+        querySkinTone !== null ? querySkinTone : sanitizeSkinTone(cookieSkinTone || '');
 
     if (querySkinTone !== null) {
         res.setHeader('Set-Cookie', `emojiSkinTone=${querySkinTone}; Path=/; Max-Age=31536000`);
@@ -150,9 +154,11 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
             return;
         }
 
-        const chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+        const chnl = isValidSnowflake(args[2])
+            ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+            : undefined;
 
-        if (chnl) {
+        if (chnl && chnl.guild) {
             const botMember = await chnl.guild.members.fetch(bot.client.user.id).catch(() => null);
             if (!botMember) {
                 res.writeHead(503, { 'Content-Type': 'text/html' });
@@ -315,6 +321,15 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
 
             // Reply context: fetch and display the message being replied to
             const reply_message_id = args[3];
+            if (!isValidSnowflake(reply_message_id)) {
+                return notFound.serve404(
+                    req,
+                    res,
+                    'Invalid message to reply to.',
+                    '/',
+                    'Back to Home'
+                );
+            }
             try {
                 const message = await chnl.messages.fetch(reply_message_id);
                 const message_content = buildReplyPreviewContent(message);
@@ -331,9 +346,9 @@ exports.processChannelReply = async function processChannelReply(bot, req, res, 
                 });
                 const final = renderTemplate(afterWebhookCheck, {
                     CHANNEL_REPLY: replyBar,
-                    REPLY_MESSAGE_ID: reply_message_id,
+                    REPLY_MESSAGE_ID: escape(reply_message_id),
                     RANDOM_EMOJI: randomEmoji,
-                    CHANNEL_NAME: normalizeWeirdUnicode(chnl.name),
+                    CHANNEL_NAME: escape(normalizeWeirdUnicode(chnl.name)),
                     MESSAGES: response,
                     SESSION_ID: escape(urlSessionID),
                     SESSION_PARAM: sessionParam,

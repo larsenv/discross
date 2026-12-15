@@ -106,6 +106,10 @@ const client = new Discord.Client({
     }),
 });
 
+client.on('error', (err) => {
+    console.error('Discord client error:', err);
+});
+
 client.on('clientReady', async () => {
     console.info(`Logged in as ${client.user.tag}!`);
     client.user?.setPresence({
@@ -378,6 +382,13 @@ client.on('interactionCreate', async (interaction) => {
                 await interaction.showModal(modal);
             } else if (customId.startsWith('mail_reply:')) {
                 const replyTo = customId.split(':').slice(1).join(':');
+                if (!replyTo || replyTo.length > 83) {
+                    return interaction.reply({
+                        content:
+                            'Cannot reply via button: sender address is too long. Reply directly to this DM instead.',
+                        flags: Discord.MessageFlags.Ephemeral,
+                    });
+                }
                 const modal = new Discord.ModalBuilder()
                     .setCustomId(`mail_reply_modal:${replyTo}`)
                     .setTitle(`Reply to ${replyTo.substring(0, 20)}`);
@@ -466,7 +477,13 @@ client.on('interactionCreate', async (interaction) => {
                         flags: Discord.MessageFlags.Ephemeral,
                     });
                 }
-                auth.setMailUser(interaction.user.id, res.email_prefix, 1);
+                const saved = auth.setMailUser(interaction.user.id, res.email_prefix, 1);
+                if (!saved.success) {
+                    return interaction.reply({
+                        content: `The email prefix \`${res.email_prefix}\` was taken before you finished. Please register again with another one.`,
+                        flags: Discord.MessageFlags.Ephemeral,
+                    });
+                }
                 await interaction.reply({
                     content: `Successfully registered \`${res.email_prefix}@mail.discross.net\`! You are now opted in to receive emails.`,
                     flags: Discord.MessageFlags.Ephemeral,
@@ -620,7 +637,7 @@ client.on('messageCreate', async function (msg) {
             ) {
                 const embed = referencedMessage.embeds[0];
                 const footerText = embed.footer ? embed.footer.text : '';
-                if (footerText.startsWith('To: ')) {
+                if (footerText.startsWith('To: ') && embed.author?.name) {
                     const replyTo = embed.author.name;
                     const subject = `Re: ${embed.title || 'Email'}`;
                     const body = msg.content;

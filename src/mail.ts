@@ -181,9 +181,10 @@ exports.handleInboundWebhook = async function (req, res) {
     const toAddresses = Array.isArray(to) ? to : [to];
 
     for (const toAddress of toAddresses) {
-        const [prefix, domain] = toAddress.split('@');
+        // "Name <prefix@domain>" and mixed-case addresses are both normal.
+        const [prefix, domain] = auth.bareEmail(toAddress).split('@');
 
-        if (domain !== EMAIL_DOMAIN) continue;
+        if (domain !== EMAIL_DOMAIN.toLowerCase()) continue;
 
         const user = auth.getMailUserByEmail(prefix);
         if (!user) {
@@ -196,7 +197,7 @@ exports.handleInboundWebhook = async function (req, res) {
             continue; // User opted out
         }
 
-        if (auth.isMailBlocked(user.discordID, from)) {
+        if (auth.isMailBlocked(user.discordID, auth.bareEmail(from))) {
             console.log(`Email from ${from} is blocked by user ${prefix}`);
             continue;
         }
@@ -230,15 +231,25 @@ exports.handleInboundWebhook = async function (req, res) {
             .setFooter({ text: `To: ${toAddress}` })
             .setTimestamp();
 
-        const row = new Discord.ActionRowBuilder().addComponents(
-            new Discord.ButtonBuilder()
-                .setCustomId(`mail_reply:${emailData.from}`)
-                .setLabel('Reply')
-                .setStyle(Discord.ButtonStyle.Primary),
-            new Discord.ButtonBuilder()
-                .setCustomId(`mail_block:${emailData.from}`)
-                .setLabel('Block Sender')
-                .setStyle(Discord.ButtonStyle.Danger),
+        // Discord customId is capped at 100 chars (longest prefix here is "mail_reply_modal:" = 17 chars).
+        const rawFrom = String(from);
+        const angleMatch = rawFrom.match(/<([^<>\s]+@[^<>\s]+)>/);
+        const actionAddr = angleMatch ? angleMatch[1] : rawFrom.trim();
+
+        const row = new Discord.ActionRowBuilder();
+        if (actionAddr && actionAddr.length <= 83) {
+            row.addComponents(
+                new Discord.ButtonBuilder()
+                    .setCustomId(`mail_reply:${actionAddr}`)
+                    .setLabel('Reply')
+                    .setStyle(Discord.ButtonStyle.Primary),
+                new Discord.ButtonBuilder()
+                    .setCustomId(`mail_block:${actionAddr}`)
+                    .setLabel('Block Sender')
+                    .setStyle(Discord.ButtonStyle.Danger)
+            );
+        }
+        row.addComponents(
             new Discord.ButtonBuilder()
                 .setCustomId(`mail_delete`)
                 .setLabel('Delete')

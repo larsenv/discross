@@ -43,6 +43,9 @@ const SEARCH_ENGINES = {
 const VALID_ENGINES = Object.keys(SEARCH_ENGINES);
 const DEFAULT_ENGINE = 'duckduckgo';
 
+const SELECT_STYLE =
+    "padding: 8px; background: #222327; color: #dddddd; border: none; width: 100%; font-family: 'rodin', Arial, Helvetica, sans-serif; font-size: 15px;";
+
 const MESSAGE_SEARCH_RESULT_LIMIT = 25;
 const CONTENT_SNIPPET_LENGTH = 160;
 
@@ -63,6 +66,41 @@ function buildServerOptions(rows, bot, selectedGuildId) {
                 `<option value="${escape(guild.id)}"${guild.id === selectedGuildId ? ' selected' : ''}>${escape(normalizeWeirdUnicode(guild.name))}</option>`
         )
         .join('');
+}
+
+/**
+ * Renders the <option> list for the channel dropdown (text channels the member
+ * and bot can both view in the guild).
+ *
+ * @param {object} bot - The bot instance.
+ * @param {string} guildId - Guild whose channels to list.
+ * @param {string} discordID - Requesting user's Discord ID.
+ * @param {string} selectedChannel - Currently-selected channel ID or name.
+ * @returns {Promise<string>} HTML <option> tags.
+ */
+async function buildChannelOptions(bot, guildId, discordID, selectedChannel) {
+    const all = '<option value="">All channels</option>';
+    const guild = bot.client.guilds.cache.get(guildId);
+    if (!guild) return all;
+    const member = await guild.members.fetch(discordID).catch(() => null);
+    const botMember =
+        guild.members.cache.get(bot.client.user.id) ||
+        (await guild.members.fetch(bot.client.user.id).catch(() => null));
+    if (!member || !botMember) return all;
+
+    const channels = [...guild.channels.cache.values()]
+        .filter((c) => c.isTextBased?.() && !c.isThread() && !c.isVoiceBased?.())
+        .sort((x, y) => (x.rawPosition ?? 0) - (y.rawPosition ?? 0));
+    const options = [];
+    for (const c of channels) {
+        if (!(await canViewChannel(member, botMember, c, discordID))) continue;
+        const selected =
+            c.id === selectedChannel || (selectedChannel && c.name === selectedChannel);
+        options.push(
+            `<option value="${escape(c.id)}"${selected ? ' selected' : ''}>#${escape(normalizeWeirdUnicode(c.name))}</option>`
+        );
+    }
+    return all + options.join('');
 }
 
 /**
@@ -232,7 +270,7 @@ exports.processSearch = async function processSearch(bot, req, res) {
     }
 
     const dq = parsedUrl.searchParams.get('dq') || '';
-    const dguild = parsedUrl.searchParams.get('dguild') || '';
+    let dguild = parsedUrl.searchParams.get('dguild') || '';
     const dchannel = parsedUrl.searchParams.get('dchannel') || '';
 
     const themeClass = getPageThemeAttr(req);
@@ -242,6 +280,7 @@ exports.processSearch = async function processSearch(bot, req, res) {
         : logged_out_template;
 
     let serverOptions = '';
+    let channelOptions = '<option value="">All channels</option>';
     let discordSearchDisabled = false;
     let discordResultsHtml = '';
 
@@ -253,7 +292,14 @@ exports.processSearch = async function processSearch(bot, req, res) {
         discordResultsHtml = `<p>Discross isn't connected to Discord right now.</p>`;
     } else {
         const serverRows = auth.queryAll('SELECT * FROM servers WHERE discordID=?', [discordID]);
+        // Default to the first server so the channel picker has something to list.
+        if (!serverRows.some((r) => r.serverID === dguild) && serverRows.length > 0) {
+            if (!dguild) dguild = serverRows[0].serverID;
+        }
         serverOptions = buildServerOptions(serverRows, bot, dguild);
+        if (serverRows.some((r) => r.serverID === dguild) && isValidSnowflake(dguild)) {
+            channelOptions = await buildChannelOptions(bot, dguild, discordID, dchannel);
+        }
 
         if (serverRows.length === 0) {
             discordSearchDisabled = true;
@@ -301,7 +347,8 @@ exports.processSearch = async function processSearch(bot, req, res) {
         GOOGLE_CHECKED: safeEngine === 'google' ? 'checked' : '',
         SESSION_ID: escape(urlSessionID),
         DISCORD_QUERY_VALUE: escape(dq),
-        DISCORD_CHANNEL_VALUE: escape(dchannel),
+        CHANNEL_OPTIONS: channelOptions,
+        SELECT_STYLE: SELECT_STYLE,
         SERVER_OPTIONS: serverOptions,
         DISCORD_SEARCH_DISABLED: discordSearchDisabled ? 'disabled' : '',
         DISCORD_RESULTS: discordResultsHtml,

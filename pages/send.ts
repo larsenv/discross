@@ -78,7 +78,7 @@ exports.sendMessage = async function sendMessage(bot, req, req_res, args, discor
                 return null;
             });
 
-            if (!channel) {
+            if (!channel || !channel.guild) {
                 req_res.writeHead(404, { 'Content-Type': 'text/html' });
                 req_res.end(getTemplate('invalid-channel', 'misc'));
                 return;

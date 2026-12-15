@@ -17,20 +17,27 @@ const crypto = require('crypto');
 // --- tiny CBOR decoder (only the subset WebAuthn structures use) ------------
 // Handles unsigned/negative ints, byte/text strings, arrays and maps — enough
 // for attestation objects and COSE keys. Returns { value, offset }.
-function decodeCBOR(buf, offset = 0) {
+function decodeCBOR(buf, offset = 0, depth = 0) {
+    if (depth > 8) throw new Error('CBOR nesting too deep');
+    if (offset >= buf.length) throw new Error('CBOR buffer truncated');
     const first = buf[offset++];
     const major = first >> 5;
     const info = first & 0x1f;
 
     let length = info;
-    if (info === 24) length = buf[offset++];
-    else if (info === 25) {
+    if (info === 24) {
+        if (offset + 1 > buf.length) throw new Error('CBOR buffer truncated');
+        length = buf[offset++];
+    } else if (info === 25) {
+        if (offset + 2 > buf.length) throw new Error('CBOR buffer truncated');
         length = buf.readUInt16BE(offset);
         offset += 2;
     } else if (info === 26) {
+        if (offset + 4 > buf.length) throw new Error('CBOR buffer truncated');
         length = buf.readUInt32BE(offset);
         offset += 4;
     } else if (info === 27) {
+        if (offset + 8 > buf.length) throw new Error('CBOR buffer truncated');
         length = Number(buf.readBigUInt64BE(offset));
         offset += 8;
     } else if (info > 27) {
@@ -43,17 +50,26 @@ function decodeCBOR(buf, offset = 0) {
         case 1: // negative int
             return { value: -1 - length, offset };
         case 2: // byte string
+            if (length < 0 || offset + length > buf.length) {
+                throw new Error('CBOR buffer truncated');
+            }
             return { value: buf.subarray(offset, offset + length), offset: offset + length };
         case 3: // text string
+            if (length < 0 || offset + length > buf.length) {
+                throw new Error('CBOR buffer truncated');
+            }
             return {
                 value: buf.toString('utf8', offset, offset + length),
                 offset: offset + length,
             };
         case 4: {
             // array
+            if (length < 0 || length > buf.length - offset) {
+                throw new Error('CBOR array length exceeds buffer');
+            }
             const arr = [];
             for (let i = 0; i < length; i++) {
-                const r = decodeCBOR(buf, offset);
+                const r = decodeCBOR(buf, offset, depth + 1);
                 arr.push(r.value);
                 offset = r.offset;
             }
@@ -61,10 +77,13 @@ function decodeCBOR(buf, offset = 0) {
         }
         case 5: {
             // map
+            if (length < 0 || length * 2 > buf.length - offset) {
+                throw new Error('CBOR map length exceeds buffer');
+            }
             const map = new Map();
             for (let i = 0; i < length; i++) {
-                const k = decodeCBOR(buf, offset);
-                const v = decodeCBOR(buf, k.offset);
+                const k = decodeCBOR(buf, offset, depth + 1);
+                const v = decodeCBOR(buf, k.offset, depth + 1);
                 map.set(k.value, v.value);
                 offset = v.offset;
             }
@@ -100,9 +119,15 @@ function parseAuthData(authData) {
 
     if (result.attestedCredentialDataIncluded) {
         // aaguid(16) | credIdLen(2) | credId(L) | COSEpublicKey(rest)
+        if (authData.length < 55) {
+            throw new Error('authData too short for attestedCredentialData');
+        }
         let ptr = 37 + 16;
         const credIdLen = authData.readUInt16BE(ptr);
         ptr += 2;
+        if (ptr + credIdLen > authData.length) {
+            throw new Error('authData credentialId truncated');
+        }
         result.credentialId = authData.subarray(ptr, ptr + credIdLen);
         ptr += credIdLen;
         // The COSE key is the remaining CBOR; decode it so we stop at its end

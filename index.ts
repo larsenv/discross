@@ -10,7 +10,8 @@ const bot = require('./src/bot');
 const connectionHandler = require('./src/connectionHandler');
 const mail = require('./src/mail');
 const sharp = require('sharp');
-const sanitizer = require('path-sanitizer').default;
+// Keeps a request path inside its base directory; callers still verify containment.
+const sanitizer = (p) => path.normalize('/' + p).replace(/^[/\\]+/, '');
 const escapeHtml = require('escape-html');
 const Sentry = require('@sentry/node');
 
@@ -321,10 +322,13 @@ function setupFileWatchers() {
 
     const pagesDir = path.resolve('pages');
     try {
-        fs.watch(pagesDir, { recursive: true }, (eventType, filename) => {
+        const watcher = fs.watch(pagesDir, { recursive: true }, (eventType, filename) => {
             if (!filename) return;
             staticFileCache.delete(path.join(pagesDir, filename));
             console.log('Hot-reload:', filename);
+        });
+        watcher.on('error', (err) => {
+            console.error('Hot-reload watcher error:', err);
         });
     } catch (err) {
         console.error('Failed to watch pages/:', err);
@@ -462,8 +466,25 @@ async function handlePost(req, res) {
             if (parsedurl === '/toggleCategory') {
                 const discordID = await auth.checkAuth(req, res, true);
                 if (discordID) {
-                    const data = JSON.parse(body);
-                    const { serverID, categoryID, collapsed } = data;
+                    let data;
+                    try {
+                        data = JSON.parse(body);
+                    } catch {
+                        res.writeHead(400, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+                        return;
+                    }
+                    const { serverID, categoryID, collapsed } = data || {};
+                    if (typeof serverID !== 'string' || typeof categoryID !== 'string') {
+                        res.writeHead(400, { 'Content-Type': 'application/json' });
+                        res.end(
+                            JSON.stringify({
+                                success: false,
+                                error: 'Invalid serverID or categoryID',
+                            })
+                        );
+                        return;
+                    }
                     const result = auth.setChannelPreference(
                         discordID,
                         serverID,
@@ -581,8 +602,15 @@ async function handlePost(req, res) {
             } else if (parsedurl === '/passkey/verify') {
                 const type =
                     new URL(req.url, 'http://localhost').searchParams.get('type') || 'register';
+                let data;
+                try {
+                    data = JSON.parse(body);
+                } catch {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+                    return;
+                }
                 let discordID;
-                const data = JSON.parse(body);
 
                 if (type === 'login') {
                     // For login, we need to lookup discordID from credential ID
@@ -973,8 +1001,11 @@ async function handleGet(req, res) {
                         break;
                     }
                 } catch (e) {
-                    // fall through
+                    // fall through to 403
                 }
+                res.writeHead(403, { 'Content-Type': 'text/html' });
+                res.end(getTemplate('no-permission', 'misc'));
+                break;
             }
             // Attachments only. Parse the joined URL first so `..` segments can't
             // climb out of /attachments/ into other paths on the Discord CDN. The
@@ -1189,10 +1220,22 @@ async function handleImageProxy(req, res, parsedurl, args) {
     } else {
         const urlObj = new URL(req.url, 'http://localhost');
         urlObj.searchParams.delete('full');
+        const prefix = args[2] === 'emoji' ? 'emojis' : 'attachments';
         const imagePath =
             args[2] === 'emoji' ? urlObj.pathname.slice(18) : urlObj.pathname.slice(12);
-        const fullImageUrl = `https://cdn.discordapp.com/${args[2] === 'emoji' ? 'emojis' : 'attachments'}/${imagePath}${urlObj.search}`;
-        await imageProxy(req, res, fullImageUrl, isFull);
+        let parsedTarget = null;
+        try {
+            parsedTarget = new URL(
+                `https://cdn.discordapp.com/${prefix}/${imagePath}${urlObj.search}`
+            );
+        } catch (e) {
+            // fall through to 404
+        }
+        if (!parsedTarget || !parsedTarget.pathname.startsWith(`/${prefix}/`)) {
+            await notFound.serve404(req, res, 'Page not found.', '/', 'Back to Home');
+            return;
+        }
+        await imageProxy(req, res, parsedTarget.href, isFull);
     }
 }
 

@@ -54,14 +54,19 @@ exports.processChannel = async function processChannel(bot, req, res, args, disc
     }
 
     const clientTimezone = getTimezoneFromIP(req),
-        chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+        chnl = isValidSnowflake(args[2])
+            ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+            : undefined;
 
     if (!chnl) return notFound.serve404(req, res, 'Invalid channel.', '/', 'Back to Home');
 
     // Handle Skin Tone
+    const { sanitizeSkinTone } = require('./emojiUtils');
     const { emojiSkinTone: cookieSkinTone } = parseCookies(req);
-    const querySkinTone = parsedUrl.searchParams.get('skinTone');
-    const skinTone = querySkinTone !== null ? querySkinTone : cookieSkinTone || '';
+    const rawQuerySkinTone = parsedUrl.searchParams.get('skinTone');
+    const querySkinTone = rawQuerySkinTone !== null ? sanitizeSkinTone(rawQuerySkinTone) : null;
+    const skinTone =
+        querySkinTone !== null ? querySkinTone : sanitizeSkinTone(cookieSkinTone || '');
 
     if (querySkinTone !== null) {
         res.setHeader('Set-Cookie', `emojiSkinTone=${querySkinTone}; Path=/; Max-Age=31536000`);

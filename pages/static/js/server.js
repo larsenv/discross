@@ -222,7 +222,11 @@ window.onload = function () {
     // Background server list sync (#refresh-sync)
     // Only trigger if we are on the server list page (not viewing a specific server)
     // and if we haven't synced in this session yet.
-    var pathParts = window.location.pathname.split('/').filter(Boolean);
+    var rawParts = window.location.pathname.split('/');
+    var pathParts = [];
+    for (var pi = 0; pi < rawParts.length; pi++) {
+        if (rawParts[pi]) pathParts.push(rawParts[pi]);
+    }
     var isServerListPage =
         pathParts.length === 1 && (pathParts[0] === 'server' || pathParts[0] === 'server.html');
 

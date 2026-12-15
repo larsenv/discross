@@ -21,7 +21,6 @@
         "markdown-it": "^14.3.3",
         "mime-types": "^3.0.1",
         "otplib": "^13.3.0",
-        "path-sanitizer": "^3.1.0",
         "qrcode": "^1.5.4",
         "resend": "^6.12.3",
         "sharp": "^0.35.5",

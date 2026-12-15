@@ -205,4 +205,14 @@ function wantsSimpleHtml(req) {
     return isAncientClient(req.headers['user-agent']);
 }
 
-module.exports = { downgradeHtml, wantsSimpleHtml };
+/** Text for the simple-HTML toggle links: says what the link will do next. */
+function simpleToggleLabel(req) {
+    return wantsSimpleHtml(req) ? 'Simple HTML: On (switch off)' : 'Simple HTML: Off (switch on)';
+}
+
+/** Explicit target mode for the toggle link, so it never depends on guessing. */
+function simpleToggleMode(req) {
+    return wantsSimpleHtml(req) ? 'off' : 'on';
+}
+
+module.exports = { downgradeHtml, wantsSimpleHtml, simpleToggleLabel, simpleToggleMode };

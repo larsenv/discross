@@ -4,6 +4,7 @@
  * User-Agent Utility for parsing client device/browser information.
  */
 
+const MAX_CLIENT_CACHE_SIZE = 2000;
 const clientCache = new Map();
 
 const CLIENTS = [
@@ -197,6 +198,9 @@ function parseUserAgent(userAgent) {
         }
     }
 
+    if (clientCache.size >= MAX_CLIENT_CACHE_SIZE) {
+        clientCache.delete(clientCache.keys().next().value);
+    }
     clientCache.set(userAgent, detectedClient);
     return detectedClient;
 }

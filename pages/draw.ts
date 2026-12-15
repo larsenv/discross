@@ -6,6 +6,8 @@ const notFound = require('./notFound');
 const {
     renderTemplate,
     render,
+    isBotReady,
+    isValidSnowflake,
     parseCookies,
     resolveTheme,
     buildSessionParam,
@@ -51,14 +53,17 @@ exports.processDraw = async function processDraw(bot, req, res, args, discordID)
     const urlImages = parsedUrl.searchParams.get('images');
     const urlEmoji = parsedUrl.searchParams.get('emoji');
     const urlExpanded = parsedUrl.searchParams.get('expanded');
-    const querySkinTone = parsedUrl.searchParams.get('skinTone');
+    const { sanitizeSkinTone } = require('./emojiUtils');
+    const rawQuerySkinTone = parsedUrl.searchParams.get('skinTone');
+    const querySkinTone = rawQuerySkinTone !== null ? sanitizeSkinTone(rawQuerySkinTone) : null;
 
     const {
         whiteThemeCookie,
         images: imagesCookieForParam,
         skinTone: cookieSkinTone,
     } = parseCookies(req);
-    const skinTone = querySkinTone !== null ? querySkinTone : cookieSkinTone || '';
+    const skinTone =
+        querySkinTone !== null ? querySkinTone : sanitizeSkinTone(cookieSkinTone || '');
 
     // Build combined URL params for links — only include preference params when the
     // corresponding cookie is absent (i.e. the browser doesn't support cookies)
@@ -91,11 +96,29 @@ exports.processDraw = async function processDraw(bot, req, res, args, discordID)
         }
     };
     try {
-        const chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+        if (!isBotReady(bot)) {
+            res.writeHead(503, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('bot-not-connected', 'misc'));
+            return;
+        }
 
-        if (chnl) {
-            const botMember = await chnl.guild.members.fetch(bot.client.user.id);
-            const member = await chnl.guild.members.fetch(discordID);
+        const chnl = isValidSnowflake(args[2])
+            ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+            : undefined;
+
+        if (chnl && chnl.guild) {
+            const botMember = await chnl.guild.members.fetch(bot.client.user.id).catch(() => null);
+            if (!botMember) {
+                res.writeHead(503, { 'Content-Type': 'text/html' });
+                res.end(getTemplate('not-in-server', 'misc'));
+                return;
+            }
+            const member = await chnl.guild.members.fetch(discordID).catch(() => null);
+            if (!member) {
+                res.writeHead(403, { 'Content-Type': 'text/html' });
+                res.end(getTemplate('join-server-to-view', 'misc'));
+                return;
+            }
 
             const canView = await require('./utils').canViewChannel(
                 member,
@@ -131,7 +154,7 @@ exports.processDraw = async function processDraw(bot, req, res, args, discordID)
             if (isWii) {
                 const wiiTemplate = renderTemplate(baseTemplate, {
                     CHANNEL_ID: chnl.id,
-                    CHANNEL_NAME: channelName,
+                    CHANNEL_NAME: escape(channelName),
                     SESSION_ID: escape(urlSessionID),
                     SESSION_PARAM: sessionParam,
                     // Wii-only tokens (empty for every other client).
@@ -198,7 +221,7 @@ exports.processDraw = async function processDraw(bot, req, res, args, discordID)
             let finalTemplate = renderTemplate(baseTemplate, {
                 SERVER_ID: chnl.guild.id,
                 CHANNEL_ID: chnl.id,
-                CHANNEL_NAME: channelName,
+                CHANNEL_NAME: escape(channelName),
                 SESSION_ID: escape(urlSessionID),
                 SESSION_PARAM: sessionParam,
                 EMOJI_PICKER: emojiPickerHTML,

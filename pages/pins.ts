@@ -1,5 +1,6 @@
 'use strict';
 
+const escape = require('escape-html');
 const { buildMessagesHtml } = require('./messageRenderer');
 const { getTimezoneFromIP } = require('../src/timezoneUtils');
 const { normalizeWeirdUnicode } = require('./unicodeUtils');
@@ -13,6 +14,7 @@ const {
     loadAndRenderPageTemplate,
     getTemplate,
     generateSEOMetadata,
+    isValidSnowflake,
 } = require('./utils');
 
 const channel_template = loadAndRenderPageTemplate('pins');
@@ -50,21 +52,25 @@ exports.processPins = async function processPins(bot, req, res, args, discordID)
         return;
     }
 
-    const chnl = await bot.client.channels.fetch(args[2]).catch(() => undefined);
+    const chnl = isValidSnowflake(args[2])
+        ? await bot.client.channels.fetch(args[2]).catch(() => undefined)
+        : undefined;
 
-    if (!chnl) {
+    if (!chnl || !chnl.guild) {
         return notFound.serve404(req, res, 'Invalid channel.', '/', 'Back to Home');
     }
 
     try {
         const botMember = await chnl.guild.members.fetch(bot.client.user.id).catch(() => null);
         if (!botMember) {
+            res.writeHead(503, { 'Content-Type': 'text/html' });
             res.end(getTemplate('not-in-server', 'misc'));
             return;
         }
 
         const member = await chnl.guild.members.fetch(discordID).catch(() => null);
         if (!member) {
+            res.writeHead(403, { 'Content-Type': 'text/html' });
             res.end(getTemplate('join-server-to-view', 'misc'));
             return;
         }
@@ -121,7 +127,7 @@ exports.processPins = async function processPins(bot, req, res, args, discordID)
             WHITE_THEME_ENABLED: theme.themeClass,
             CHANNEL_ID: chnl.id,
             SERVER_ID: chnl.guild.id,
-            CHANNEL_NAME: channelName,
+            CHANNEL_NAME: escape(channelName),
             MESSAGES: messagesHtml,
             SESSION_PARAM: sessionParam,
             PAGE_TITLE: pageTitle,

@@ -219,7 +219,7 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
     }
 
     // Choose the appropriate protocol handler
-    const protocol = URL.startsWith('https:') ? https : http;
+    const protocol = /^https:/i.test(URL) ? https : http;
 
     const options = {
         lookup: safeLookup,
