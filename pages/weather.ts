@@ -128,6 +128,8 @@ const weather_template = loadAndRenderPageTemplate('weather');
 const logged_out_template = getTemplate('logged-out', 'index');
 
 function fetchJson(hostname, path) {
+    const MAX_BODY_BYTES = 5 * 1024 * 1024;
+    const TIMEOUT_MS = 15000;
     return new Promise<{ status: number; data: any }>((resolve, reject) => {
         const options = {
             hostname,
@@ -137,9 +139,16 @@ function fetchJson(hostname, path) {
         };
         const req = https.request(options, (res) => {
             const chunks = [];
+            let received = 0;
             res.on('data', (chunk) => {
+                received += chunk.length;
+                if (received > MAX_BODY_BYTES) {
+                    res.destroy(new Error('Response body too large'));
+                    return;
+                }
                 chunks.push(chunk);
             });
+            res.on('error', reject);
             res.on('end', () => {
                 const buf = Buffer.concat(chunks);
                 const encoding = res.headers['content-encoding'];
@@ -162,7 +171,7 @@ function fetchJson(hostname, path) {
                     }
                 };
                 if (decompress) {
-                    decompress(buf, (err, decoded) => {
+                    decompress(buf, { maxOutputLength: MAX_BODY_BYTES }, (err, decoded) => {
                         if (err)
                             return reject(
                                 new Error(`Failed to decompress response: ${err.message}`)
@@ -174,6 +183,7 @@ function fetchJson(hostname, path) {
                 }
             });
         });
+        req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('Request timed out')));
         req.on('error', reject);
         req.end();
     });
