@@ -56,6 +56,12 @@ function uploadAttempt(filePath, fileSize, head, tail, boundary) {
 
         const req = https.request(options, (res) => {
             let data = '';
+            // A connection dropped mid-reply never reaches 'end'; without this the
+            // promise stayed pending and kept the user's upload lock for good.
+            res.on('error', (err: any) => {
+                err.retryable = RETRYABLE_CODES.includes(err.code);
+                settle(reject, err);
+            });
             res.setEncoding('utf8');
             res.on('data', (chunk) => {
                 // The reply is a short URL; anything bigger is not a reply we want.

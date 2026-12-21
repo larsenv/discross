@@ -26,6 +26,8 @@ function isPrivateIp(ip) {
         if (lower === '::1' || lower === '::') return true;
         if (/^fe[89ab]/.test(lower) || lower.startsWith('fc') || lower.startsWith('fd'))
             return true; // link-local fe80::/10, unique-local fc00::/7
+        // 6to4 (2002::/16) also embeds an IPv4 destination; nothing public needs it.
+        if (lower.startsWith('2002:')) return true;
         // NAT64 (64:ff9b::/96) embeds an IPv4 destination the gateway will reach.
         if (lower.startsWith('64:ff9b:')) {
             const embedded = extractMappedIpv4(lower.replace(/^64:ff9b:(0:)*:?/, '::'));
@@ -136,6 +138,9 @@ const CACHE_CONTROL = 'public, max-age=86400';
 // response could exhaust memory or tie up sockets.
 const MAX_UPSTREAM_BYTES = 25 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 20 * 1000;
+// The timeout above only fires when nothing arrives, so a server sending a byte
+// every few seconds needs an overall limit too.
+const UPSTREAM_TOTAL_MS = 60 * 1000;
 // Decoded size matters as much as download size: a small file can expand to a
 // huge bitmap. sharp's default limit is ~268 megapixels.
 const MAX_INPUT_PIXELS = 64 * 1024 * 1024;
@@ -224,6 +229,7 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
     const options = {
         lookup: safeLookup,
         timeout: UPSTREAM_TIMEOUT_MS,
+        signal: AbortSignal.timeout(UPSTREAM_TOTAL_MS),
         headers: {
             'User-Agent':
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -238,8 +244,8 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
             // browser renders nothing rather than showing a broken image or error text.
             if (proxyRes.statusCode < 200 || proxyRes.statusCode >= 300) {
                 console.log(`Image proxy: upstream returned ${proxyRes.statusCode} for ${URL}`);
-                // Drain the response to free the socket
-                proxyRes.resume();
+                // Not resume(): an endless error body would be downloaded forever.
+                proxyRes.destroy();
                 res.writeHead(200, {
                     'Content-Type': 'image/gif',
                     'Content-Length': EMPTY_GIF.length,
