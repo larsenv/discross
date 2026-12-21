@@ -885,6 +885,8 @@ function buildAllowedMentions(content, member, channel) {
  * @returns {Promise<{statusCode: number, body: string}>}
  */
 function httpsGet(options, maxRedirects) {
+    const MAX_BODY_BYTES = 5 * 1024 * 1024;
+    const TIMEOUT_MS = 15000;
     return new Promise((resolve, reject) => {
         const req = https.request(options, (res) => {
             const status = res.statusCode;
@@ -906,12 +908,22 @@ function httpsGet(options, maxRedirects) {
                     .then(resolve)
                     .catch(reject);
             }
-            let body = '';
+            const chunks = [];
+            let received = 0;
             res.on('data', (chunk) => {
-                body += chunk;
+                received += chunk.length;
+                if (received > MAX_BODY_BYTES) {
+                    res.destroy(new Error('Response body too large'));
+                    return;
+                }
+                chunks.push(chunk);
             });
-            res.on('end', () => resolve({ statusCode: status, body }));
+            res.on('error', reject);
+            res.on('end', () =>
+                resolve({ statusCode: status, body: Buffer.concat(chunks).toString('utf8') })
+            );
         });
+        req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('Request timed out')));
         req.on('error', reject);
         req.end();
     });
