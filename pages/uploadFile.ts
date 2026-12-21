@@ -192,6 +192,12 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         return;
                     }
 
+                    // Rejected requests (bad channel, empty file, extra fields) must not
+                    // leave their temp files behind: each can be hundreds of MB.
+                    const tempPaths: string[] = Object.values(files || {})
+                        .flat()
+                        .map((f: any) => f?.filepath || f?.path)
+                        .filter(Boolean);
                     try {
                         const channelId = Array.isArray(fields.channel)
                             ? fields.channel[0]
@@ -268,14 +274,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         // SUPPORT BOTH VERSIONS OF FORMIDABLE (v1 uses .path, v2/v3 uses .filepath)
                         const filePath = file.filepath || file.path;
 
-                        // Function to safely delete the temp file
-                        const cleanup = () => {
-                            fs.unlink(filePath, (err) => {
-                                if (err)
-                                    console.warn(`Failed to delete temp file ${filePath}:`, err);
-                            });
-                        };
-
                         const channel = await bot.client.channels
                             .fetch(channelId)
                             .catch(() => null);
@@ -284,7 +282,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                             : null;
 
                         if (!member || !(await canSendInChannel(member, channel, discordID))) {
-                            cleanup();
                             if (isTraditionalSubmission) {
                                 res.writeHead(403, { 'Content-Type': 'text/html' });
                                 res.end(
@@ -309,7 +306,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         // (before we spend time uploading the file to the transfer host).
                         const slowModeCheck = checkSlowMode(channel, discordID, member);
                         if (!slowModeCheck.allowed) {
-                            cleanup();
                             const message = `This channel is in slow mode. Please wait ${slowModeCheck.retryAfterSeconds}s before sending another message.`;
                             if (isTraditionalSubmission) {
                                 res.writeHead(429, { 'Content-Type': 'text/html' });
@@ -329,7 +325,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                                 await webhook.edit({ channel: channel.id });
                             }
                         } catch (err) {
-                            cleanup();
                             console.log('Webhook error:', err.message || err);
                             if (isTraditionalSubmission) {
                                 res.writeHead(403, { 'Content-Type': 'text/html' });
@@ -361,7 +356,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                             filePath,
                             file.originalFilename || file.name || 'uploaded_file'
                         ).catch((uploadError) => {
-                            cleanup();
                             console.warn('Error uploading to x0.at:', uploadError);
                             if (isTraditionalSubmission) {
                                 res.writeHead(500, { 'Content-Type': 'text/html' });
@@ -383,9 +377,6 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                             return undefined;
                         });
                         if (transferUrl === undefined) return;
-
-                        // Delete temp file after successful upload
-                        cleanup();
 
                         // Send any text typed alongside the file, then the x0.at link.
                         // Trim the text (never the link) to fit Discord's 2000 limit.
@@ -458,6 +449,13 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                             }
                         }
                         resolve();
+                    } finally {
+                        for (const tempPath of tempPaths) {
+                            fs.unlink(tempPath, (err) => {
+                                if (err && err.code !== 'ENOENT')
+                                    console.warn(`Failed to delete temp file ${tempPath}:`, err);
+                            });
+                        }
                     }
                 });
             });
