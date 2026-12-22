@@ -483,7 +483,12 @@ exports.createVerificationCode = async function (discordID) {
     if (match) {
         return match.code;
     }
-    const generatedCode = crypto.randomBytes(5).toString('hex');
+    // The code column has numeric affinity: SQLite would store "0012345678" as
+    // 12345678 and "12345e6789" as infinity, so skip codes that read as numbers.
+    let generatedCode;
+    do {
+        generatedCode = crypto.randomBytes(5).toString('hex');
+    } while (/^\d+(e\d+)?$/.test(generatedCode));
     queryRun('INSERT INTO verificationcodes VALUES (?,?,?)', [
         discordID,
         generatedCode,
@@ -625,8 +630,9 @@ async function verifyBackupCode(discordID, plainCode) {
     for (const row of rows) {
         const match = await bcrypt.compare(plainCode.toUpperCase(), row.code_hash);
         if (match) {
-            queryRun('DELETE FROM backup_codes WHERE id=?', [row.id]);
-            return true;
+            // Two logins can get here with the same code; only the one that
+            // actually removes it may use it.
+            return queryRun('DELETE FROM backup_codes WHERE id=?', [row.id]).changes > 0;
         }
     }
     return false;
@@ -843,6 +849,8 @@ exports.handleLoginRegister = async function (req, res, body) {
             }
             const result = await exports.createUser(id, params.username, params.password);
             if (result.status === 'success') {
+                // Used up: left valid, it could still reset the new account.
+                queryRun('DELETE FROM verificationcodes WHERE discordID = ?', [id]);
                 res.writeHead(303, { Location: '/login.html' });
                 res.end();
             } else {

@@ -125,7 +125,7 @@ function replaceButtons(html) {
             // A named button submits its own value, which an <input type="submit">
             // can only carry as its label; keep the value so the server still sees it.
             const value = name !== null ? getAttr(`<b${attrs}>`, 'value') || label : label;
-            const nameAttr = name !== null ? ` name="${name}"` : '';
+            const nameAttr = name !== null ? ` name="${name.replace(/"/g, '&quot;')}"` : '';
             return `<input type="submit"${nameAttr} value="${value.replace(/"/g, '&quot;')}" />`;
         }
     );

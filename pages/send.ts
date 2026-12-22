@@ -45,12 +45,13 @@ exports.sendMessage = async function sendMessage(bot, req, req_res, args, discor
         if (typeof query.message === 'string' && query.message.trim() !== '') {
             // Deduplicate: if this nonce was already processed, skip sending
             if (checkAndMarkNonce(query.nonce)) {
-                const redirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
+                const rawRedirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
                 const sessionID = parsedurl.searchParams.get('sessionID') || '';
                 const sessionPart = sessionID ? `?sessionID=${encodeURIComponent(sessionID)}` : '';
-                req_res.writeHead(302, {
-                    Location: `${baseUrl}/channels/${redirectChannel}${sessionPart}#end`,
-                });
+                const location = isValidSnowflake(rawRedirectChannel)
+                    ? `${baseUrl}/channels/${rawRedirectChannel}${sessionPart}#end`
+                    : `${baseUrl}/server/${sessionPart}`;
+                req_res.writeHead(302, { Location: location });
                 req_res.end();
                 return;
             }
@@ -164,12 +165,13 @@ exports.sendMessage = async function sendMessage(bot, req, req_res, args, discor
                 rawMessage.length > 2000 ? rawMessage.substring(0, 2000) : rawMessage;
 
             if (!finalMessage || !finalMessage.trim()) {
-                const redirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
+                const rawRedirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
                 const sessionID = parsedurl.searchParams.get('sessionID') || '';
                 const sessionPart = sessionID ? `?sessionID=${encodeURIComponent(sessionID)}` : '';
-                req_res.writeHead(302, {
-                    Location: `${baseUrl}/channels/${redirectChannel}${sessionPart}#end`,
-                });
+                const location = isValidSnowflake(rawRedirectChannel)
+                    ? `${baseUrl}/channels/${rawRedirectChannel}${sessionPart}#end`
+                    : `${baseUrl}/server/${sessionPart}`;
+                req_res.writeHead(302, { Location: location });
                 req_res.end();
                 return;
             }
@@ -204,12 +206,13 @@ exports.sendMessage = async function sendMessage(bot, req, req_res, args, discor
         }
 
         // redirect back to the channel
-        const redirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
+        const rawRedirectChannel = parsedurl.searchParams.get('channel') || args?.[2] || '';
         const sessionID = parsedurl.searchParams.get('sessionID') || '';
         const sessionPart = sessionID ? `?sessionID=${encodeURIComponent(sessionID)}` : '';
-        req_res.writeHead(302, {
-            Location: `${baseUrl}/channels/${redirectChannel}${sessionPart}#end`,
-        });
+        const location = isValidSnowflake(rawRedirectChannel)
+            ? `${baseUrl}/channels/${rawRedirectChannel}${sessionPart}#end`
+            : `${baseUrl}/server/${sessionPart}`;
+        req_res.writeHead(302, { Location: location });
         req_res.end();
     } catch (err: any) {
         if (

@@ -1749,30 +1749,56 @@ exports.foodProxy = async function (req, res) {
         .replace(/^\/foodProxy\//, '')
         .replace(/[^a-zA-Z0-9_.-]/g, '');
 
-    if (!imagePath) {
+    if (!imagePath || imagePath.includes('..')) {
         res.writeHead(404);
         return res.end();
     }
 
     const imageUrl = `https://cache.dominos.com/olo/6_92_1/assets/build/market/US/_en/images/img/products/larges/${imagePath}`;
+    const MAX_BYTES = 5 * 1024 * 1024;
 
     try {
         await new Promise<void>((resolve, reject) => {
-            https
-                .get(imageUrl, { headers: { 'User-Agent': 'Dominos API Wrapper' } }, (proxyRes) => {
-                    const chunks = [];
-                    proxyRes.on('data', (chunk) => chunks.push(chunk));
-                    proxyRes.on('end', () => {
-                        const ct = proxyRes.headers['content-type'] || 'image/jpeg';
-                        res.writeHead(proxyRes.statusCode === 200 ? 200 : 404, {
-                            'Content-Type': ct,
-                            'Cache-Control': 'public, max-age=86400',
+            const upstream = https
+                .get(
+                    imageUrl,
+                    { headers: { 'User-Agent': 'Dominos API Wrapper' }, timeout: 10000 },
+                    (proxyRes) => {
+                        if (proxyRes.statusCode !== 200) {
+                            proxyRes.resume();
+                            res.writeHead(404);
+                            res.end();
+                            return resolve();
+                        }
+                        const ct = String(proxyRes.headers['content-type'] || '');
+                        if (!ct.toLowerCase().startsWith('image/')) {
+                            proxyRes.resume();
+                            res.writeHead(404);
+                            res.end();
+                            return resolve();
+                        }
+                        const chunks = [];
+                        let received = 0;
+                        proxyRes.on('data', (chunk) => {
+                            received += chunk.length;
+                            if (received > MAX_BYTES) {
+                                proxyRes.destroy(new Error('foodProxy image too large'));
+                                return;
+                            }
+                            chunks.push(chunk);
                         });
-                        res.end(Buffer.concat(chunks));
-                        resolve();
-                    });
-                    proxyRes.on('error', reject);
-                })
+                        proxyRes.on('end', () => {
+                            res.writeHead(200, {
+                                'Content-Type': ct,
+                                'Cache-Control': 'public, max-age=86400',
+                            });
+                            res.end(Buffer.concat(chunks));
+                            resolve();
+                        });
+                        proxyRes.on('error', reject);
+                    }
+                )
+                .on('timeout', () => upstream.destroy(new Error('foodProxy request timed out')))
                 .on('error', reject);
         });
     } catch (e) {

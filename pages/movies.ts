@@ -136,6 +136,7 @@ async function fetchHtml(url) {
             Accept: 'text/html,application/xhtml+xml',
             'Accept-Language': 'en-US,en;q=0.9',
         },
+        signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
         const err = new Error(`HTTP ${response.status} fetching ${url}`);
@@ -155,6 +156,7 @@ async function tryFetchRTApi(apiType) {
                 Accept: 'application/json',
                 'Accept-Language': 'en-US,en;q=0.9',
             },
+            signal: AbortSignal.timeout(15000),
         });
         if (!response.ok) return null;
         return await response.json();

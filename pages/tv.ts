@@ -45,6 +45,9 @@ function httpsRequest(options, postBody?, maxRedirects?) {
                         method: 'GET',
                         headers: Object.assign({}, options.headers),
                     };
+                    if (loc.hostname !== options.hostname) {
+                        delete newOptions.headers['Cookie'];
+                    }
                     delete newOptions.headers['Content-Length'];
                     delete newOptions.headers['Content-Type'];
                 } catch (e) {

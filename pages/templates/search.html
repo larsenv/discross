@@ -69,14 +69,14 @@
                 <table cellpadding="0" cellspacing="4">
                   <tr class="wrap-row">
                     <td>
-                      <select name="dguild" onchange="window.location.href='/search?dguild=' + encodeURIComponent(this.value) + '&amp;sessionID={$SESSION_ID}'" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
+                      <select name="dguild" aria-label="Server" onchange="window.location.href='/search?dguild=' + encodeURIComponent(this.value) + '&amp;sessionID={$SESSION_ID}'" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
                         {$SERVER_OPTIONS}
                       </select>
                     </td>
                   </tr>
                   <tr class="wrap-row">
                     <td>
-                      <select name="dchannel" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
+                      <select name="dchannel" aria-label="Channel" style="{$SELECT_STYLE}" {$DISCORD_SEARCH_DISABLED}>
                         {$CHANNEL_OPTIONS}
                       </select>
                     </td>

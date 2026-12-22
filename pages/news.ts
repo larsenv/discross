@@ -108,6 +108,7 @@ async function fetchHtml(url) {
             'User-Agent': BROWSER_UA,
             Accept: 'text/html,application/xhtml+xml',
         },
+        signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
         const err = new Error(`HTTP ${response.status} fetching ${url}`);
@@ -137,6 +138,7 @@ async function fetchStoryGraphQL(articlePath) {
             'User-Agent': BROWSER_UA,
             Accept: 'application/json',
         },
+        signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
         const err = new Error(`HTTP ${response.status} fetching ${url}`);
@@ -265,6 +267,7 @@ async function fetchHubGraphQL(hubPath) {
             'User-Agent': BROWSER_UA,
             Accept: 'application/json',
         },
+        signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
         const err = new Error(`HTTP ${response.status} fetching ${url}`);
