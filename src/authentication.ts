@@ -816,7 +816,7 @@ exports.handleLoginRegister = async function (req, res, body) {
                 const redirectPath = `${redirectBase}${sep}sessionID=${encodeURIComponent(result.sessionID)}#end`;
                 res.writeHead(200, {
                     'Set-Cookie': [
-                        `sessionID=${result.sessionID}; path=/; expires=${cookieExpiry}; HttpOnly; SameSite=Lax${https ? '; Secure' : ''}`,
+                        `sessionID=${result.sessionID}; path=/; expires=${cookieExpiry}; HttpOnly; SameSite=Lax; Secure`,
                     ],
                     Location: redirectPath,
                     'Content-Type': 'text/html',
