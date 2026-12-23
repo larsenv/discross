@@ -1,5 +1,7 @@
 'use strict';
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const https = require('https');
 const auth = require('../src/authentication');
 const { formidable } = require('formidable');
@@ -171,7 +173,9 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                 return;
             }
 
+            const uploadDir = os.tmpdir();
             const form = formidable({
+                uploadDir,
                 maxFileSize: 498 * 1024 * 1024,
                 allowEmptyFiles: false,
             });
@@ -278,7 +282,12 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         }
 
                         // SUPPORT BOTH VERSIONS OF FORMIDABLE (v1 uses .path, v2/v3 uses .filepath)
-                        const filePath = file.filepath || file.path;
+                        // Only the generated file name comes from the parser result, so the
+                        // path can never point outside the upload directory.
+                        const filePath = path.join(
+                            uploadDir,
+                            path.basename(file.filepath || file.path)
+                        );
 
                         const channel = await bot.client.channels
                             .fetch(channelId)

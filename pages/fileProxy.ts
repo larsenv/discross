@@ -5,6 +5,8 @@ const { URL } = require('url');
 const { getTemplate } = require('./utils');
 const { isSafePublicUrl, safeLookup } = require('./imageProxy');
 
+const ALLOWED_FILE_PROXY_HOSTS = new Set(['cdn.discordapp.com', 'x0.at']);
+
 // Proxied files are user uploads served from this origin. Anything a browser
 // would execute (HTML, SVG, XML, scripts) is downgraded to plain text, and the
 // sandbox CSP stops it running even if a browser sniffs it anyway.
@@ -41,6 +43,14 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
     }
 
     if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        if (!res.headersSent) {
+            res.writeHead(403, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('no-permission', 'misc'));
+        }
+        return;
+    }
+
+    if (!ALLOWED_FILE_PROXY_HOSTS.has(parsedUrl.hostname)) {
         if (!res.headersSent) {
             res.writeHead(403, { 'Content-Type': 'text/html' });
             res.end(getTemplate('no-permission', 'misc'));

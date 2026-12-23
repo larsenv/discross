@@ -31,12 +31,17 @@ const VOID_TAGS = new Set([
 
 const TAG_RE = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g;
 
+function escapeRegExp(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Finds the index just past the element whose opening tag starts at `start`,
  * by counting nested tags of the same name. Returns -1 if it never closes.
  */
 function findElementEnd(html, start, tagName) {
-    const tagRe = new RegExp(`<(/?)${tagName}\\b[^>]*>`, 'gi');
+    const safeTagName = escapeRegExp(tagName);
+    const tagRe = new RegExp(`<(/?)${safeTagName}\\b[^>]*>`, 'gi');
     tagRe.lastIndex = start;
     let depth = 0;
     let match;
