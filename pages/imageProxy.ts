@@ -225,7 +225,8 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
 
     let parsedUpstreamUrl;
     try {
-        parsedUpstreamUrl = new URL(URL);
+        // The URL parameter shadows the global constructor.
+        parsedUpstreamUrl = new globalThis.URL(URL);
     } catch (e) {
         console.warn(`Image proxy: blocked invalid URL ${URL}`);
         res.writeHead(400, { 'Content-Type': 'image/gif', 'Content-Length': EMPTY_GIF.length });

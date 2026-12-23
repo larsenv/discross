@@ -2,21 +2,6 @@
 require('dotenv').config({ quiet: true });
 const Sentry = require('@sentry/node');
 
-function hasDiscordHostUrl(text: string): boolean {
-    const matches = text.match(/https?:\/\/[^\s'"`<>]+/gi) || [];
-    for (const rawUrl of matches) {
-        try {
-            const { hostname } = new URL(rawUrl);
-            if (hostname === 'discord.com' || hostname.endsWith('.discord.com')) {
-                return true;
-            }
-        } catch (_) {
-            // Ignore non-parseable URL-like fragments
-        }
-    }
-    return false;
-}
-
 if (process.env.SENTRY_DSN) {
     Sentry.init({
         dsn: process.env.SENTRY_DSN,
@@ -106,7 +91,7 @@ if (process.env.SENTRY_DSN) {
                 message.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 causeMessage.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 (message.includes('fetch failed') &&
-                    (causeMessage.includes('timeout') || hasDiscordHostUrl(causeMessage)))
+                    (causeMessage.includes('timeout') || causeMessage.includes('discord.com')))
             ) {
                 return null;
             }

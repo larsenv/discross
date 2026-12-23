@@ -1,6 +1,5 @@
 'use strict';
 const fs = require('fs');
-const path = require('path');
 const https = require('https');
 const auth = require('../src/authentication');
 const { formidable } = require('formidable');
@@ -27,29 +26,6 @@ function renderAlertBack({ MESSAGE }) {
 const UPLOAD_MAX_RETRIES = 3;
 const RETRYABLE_STATUSES = [429, 500, 502, 503, 504];
 const RETRYABLE_CODES = ['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_FAIL', 'EPIPE'];
-
-async function getValidatedUploadPath(rawFilePath, uploadRoot) {
-    if (!rawFilePath || typeof rawFilePath !== 'string') {
-        throw new Error('Invalid upload file path');
-    }
-    const resolvedRoot = path.resolve(uploadRoot);
-    const resolvedFile = path.resolve(rawFilePath);
-
-    let realRoot;
-    let realFile;
-    try {
-        realRoot = await fs.promises.realpath(resolvedRoot);
-    } catch (_) {
-        realRoot = resolvedRoot;
-    }
-    realFile = await fs.promises.realpath(resolvedFile);
-
-    if (realFile !== realRoot && !realFile.startsWith(realRoot + path.sep)) {
-        throw new Error('Invalid upload file path');
-    }
-
-    return realFile;
-}
 
 // One attempt at posting the file to x0.at. The file is streamed from disk
 // rather than read into memory: uploads can be up to 498 MB, and a few of them
@@ -302,11 +278,7 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         }
 
                         // SUPPORT BOTH VERSIONS OF FORMIDABLE (v1 uses .path, v2/v3 uses .filepath)
-                        const rawFilePath = file.filepath || file.path;
-                        const filePath = await getValidatedUploadPath(
-                            rawFilePath,
-                            process.env.UPLOAD_DIR || '/tmp'
-                        );
+                        const filePath = file.filepath || file.path;
 
                         const channel = await bot.client.channels
                             .fetch(channelId)

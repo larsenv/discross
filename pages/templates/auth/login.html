@@ -119,7 +119,7 @@
                                 } catch (e) {
                                     parsedTarget = new URL('/server/', window.location.origin);
                                 }
-                                if (parsedTarget.origin !== window.location.origin || parsedTarget.pathname.indexOf('/server/') !== 0) {
+                                if (parsedTarget.origin !== window.location.origin || parsedTarget.pathname.indexOf('//') === 0) {
                                     parsedTarget = new URL('/server/', window.location.origin);
                                 }
                                 parsedTarget.hash = '';

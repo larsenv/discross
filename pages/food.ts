@@ -1755,8 +1755,12 @@ exports.foodProxy = async function (req, res) {
         return res.end();
     }
 
-    const IMAGE_FILENAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:png|jpe?g|webp|gif)$/i;
-    if (!IMAGE_FILENAME_PATTERN.test(imagePath) || imagePath.includes('..') || imagePath.includes('/')) {
+    const IMAGE_FILENAME_PATTERN = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:png|jpe?g|webp|gif)$/i;
+    if (
+        !IMAGE_FILENAME_PATTERN.test(imagePath) ||
+        imagePath.includes('..') ||
+        imagePath.includes('/')
+    ) {
         res.writeHead(404);
         return res.end();
     }
