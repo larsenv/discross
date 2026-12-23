@@ -77,6 +77,26 @@ if (process.env.SENTRY_DSN) {
             }
 
             // Ignore transient Discord connection timeouts and undici fetch timeouts
+            const messageHasDiscordHost = (text: string): boolean => {
+                if (!text) {
+                    return false;
+                }
+
+                const urlCandidates = text.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+                for (const candidate of urlCandidates) {
+                    try {
+                        const host = new URL(candidate).hostname.toLowerCase();
+                        if (host === 'discord.com' || host.endsWith('.discord.com')) {
+                            return true;
+                        }
+                    } catch {
+                        // Ignore non-URL tokens in message text.
+                    }
+                }
+
+                return false;
+            };
+
             const cause = error && error.cause;
             const causeMessage = (cause && (cause.message || cause.toString())) || '';
             if (
@@ -91,7 +111,7 @@ if (process.env.SENTRY_DSN) {
                 message.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 causeMessage.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 (message.includes('fetch failed') &&
-                    (causeMessage.includes('timeout') || causeMessage.includes('discord.com')))
+                    (causeMessage.includes('timeout') || messageHasDiscordHost(causeMessage)))
             ) {
                 return null;
             }
