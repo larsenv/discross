@@ -77,6 +77,11 @@ if (process.env.SENTRY_DSN) {
             }
 
             // Ignore transient Discord connection timeouts and undici fetch timeouts
+            // Matches discord.com and its subdomains, as a bare hostname or inside a URL,
+            // without matching lookalikes such as discord.com.example.org.
+            const messageHasDiscordHost = (text: string): boolean =>
+                /(?<![a-z0-9-])discord\.com(?![a-z0-9-]|\.[a-z0-9])/i.test(text);
+
             const cause = error && error.cause;
             const causeMessage = (cause && (cause.message || cause.toString())) || '';
             if (
@@ -91,7 +96,7 @@ if (process.env.SENTRY_DSN) {
                 message.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 causeMessage.includes('getaddrinfo EAI_AGAIN discord.com') ||
                 (message.includes('fetch failed') &&
-                    (causeMessage.includes('timeout') || causeMessage.includes('discord.com')))
+                    (causeMessage.includes('timeout') || messageHasDiscordHost(causeMessage)))
             ) {
                 return null;
             }

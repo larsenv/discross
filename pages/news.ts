@@ -53,19 +53,21 @@ function escapeContent(text, showImages) {
 
 // Strip all HTML tags from a string, preserving text content only.
 // Block-level elements become newlines; all tag markup is removed entirely.
-// Output is always passed through he.decode + escape-html before rendering.
+// Output is plain text and is still escaped before rendering.
 function stripHtml(html) {
     if (!html) return '';
-    return he
-        .decode(
-            html
-                .replace(/<br\s*\/?>/gi, '\n')
-                .replace(/<\/p>/gi, '\n')
-                .replace(/<\/div>/gi, '\n')
-                .replace(/<[^>]*>/g, '') // Remove all HTML tags and their attributes
-                .replace(/</g, '') // Remove any stray '<' left by malformed attribute values
-        )
-        .trim();
+    let text = html
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n')
+        .replace(/<\/div>/gi, '\n');
+    // Repeat until stable so that removing one tag cannot assemble another.
+    let previous;
+    do {
+        previous = text;
+        text = text.replace(/<[^>]*>/g, ''); // Remove all HTML tags and their attributes
+    } while (text !== previous);
+    // Remove any stray '<' left by malformed attribute values, then decode entities.
+    return he.decode(text.replace(/</g, '')).trim();
 }
 
 // Returns true if the paragraph text is a CTA / live-update callout that
