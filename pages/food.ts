@@ -1745,11 +1745,18 @@ exports.handlePost = async function (bot, req, res, discordID, body) {
 // =============================================================================
 exports.foodProxy = async function (req, res) {
     const parsedurl = new URL(req.url, 'http://localhost');
-    const imagePath = parsedurl.pathname
-        .replace(/^\/foodProxy\//, '')
-        .replace(/[^a-zA-Z0-9_.-]/g, '');
+    const rawPath = parsedurl.pathname.replace(/^\/foodProxy\//, '');
 
-    if (!imagePath || imagePath.includes('..')) {
+    let imagePath;
+    try {
+        imagePath = decodeURIComponent(rawPath);
+    } catch {
+        res.writeHead(404);
+        return res.end();
+    }
+
+    const IMAGE_FILENAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:png|jpe?g|webp|gif)$/i;
+    if (!IMAGE_FILENAME_PATTERN.test(imagePath) || imagePath.includes('..') || imagePath.includes('/')) {
         res.writeHead(404);
         return res.end();
     }
