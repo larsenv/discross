@@ -77,25 +77,10 @@ if (process.env.SENTRY_DSN) {
             }
 
             // Ignore transient Discord connection timeouts and undici fetch timeouts
-            const messageHasDiscordHost = (text: string): boolean => {
-                if (!text) {
-                    return false;
-                }
-
-                const urlCandidates = text.match(/https?:\/\/[^\s"'<>]+/gi) || [];
-                for (const candidate of urlCandidates) {
-                    try {
-                        const host = new URL(candidate).hostname.toLowerCase();
-                        if (host === 'discord.com' || host.endsWith('.discord.com')) {
-                            return true;
-                        }
-                    } catch {
-                        // Ignore non-URL tokens in message text.
-                    }
-                }
-
-                return false;
-            };
+            // Matches discord.com and its subdomains, as a bare hostname or inside a URL,
+            // without matching lookalikes such as discord.com.example.org.
+            const messageHasDiscordHost = (text: string): boolean =>
+                /(?<![a-z0-9-])discord\.com(?![a-z0-9-]|\.[a-z0-9])/i.test(text);
 
             const cause = error && error.cause;
             const causeMessage = (cause && (cause.message || cause.toString())) || '';
