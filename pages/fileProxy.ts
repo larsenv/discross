@@ -29,7 +29,27 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
         return;
     }
 
-    if (!(await isSafePublicUrl(urlStr))) {
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(urlStr);
+    } catch (e) {
+        if (!res.headersSent) {
+            res.writeHead(403, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('no-permission', 'misc'));
+        }
+        return;
+    }
+
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        if (!res.headersSent) {
+            res.writeHead(403, { 'Content-Type': 'text/html' });
+            res.end(getTemplate('no-permission', 'misc'));
+        }
+        return;
+    }
+
+    const normalizedUrl = parsedUrl.href;
+    if (!(await isSafePublicUrl(normalizedUrl))) {
         if (!res.headersSent) {
             res.writeHead(403, { 'Content-Type': 'text/html' });
             res.end(getTemplate('no-permission', 'misc'));
@@ -45,9 +65,9 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
     }
     reqHeaders['User-Agent'] = 'Discross/1.0';
 
-    const client = urlStr.startsWith('http:') ? http : https;
+    const client = normalizedUrl.startsWith('http:') ? http : https;
     const upstream = client.get(
-        urlStr,
+        normalizedUrl,
         { headers: reqHeaders, lookup: safeLookup, timeout: UPSTREAM_IDLE_TIMEOUT_MS },
         (proxyRes) => {
             if (
@@ -56,7 +76,7 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
             ) {
                 proxyRes.resume();
                 try {
-                    const nextUrl = new URL(proxyRes.headers['location'], urlStr).href;
+                    const nextUrl = new URL(proxyRes.headers['location'], normalizedUrl).href;
                     return exports.fileProxy(res, nextUrl, req, redirects + 1);
                 } catch (e) {
                     // fall through if URL is invalid

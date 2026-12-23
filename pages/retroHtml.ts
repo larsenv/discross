@@ -155,7 +155,7 @@ function flattenDetails(html) {
 
 function downgradeHtml(html) {
     // Scripts, styles and anything only scripts could use.
-    html = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+    html = html.replace(/<script\b[\s\S]*?<\/script(?=[\s/>])[^>]*>/gi, '');
     html = html.replace(/<noscript\b[\s\S]*?<\/noscript>/gi, '');
     html = html.replace(/<link\b[^>]*>/gi, '');
     html = html.replace(/<style\b[\s\S]*?<\/style>/gi, '');

@@ -28,7 +28,14 @@ function proxyExternalFileUrl(url) {
  * @returns {string} Proxy path ready to embed in HTML
  */
 function proxyExternalImageUrl(url) {
-    if (url.includes('discross.net') || url.startsWith('/')) return url;
+    if (url.startsWith('/')) return url;
+    try {
+        const parsed = new URL(url);
+        const host = parsed.hostname.toLowerCase();
+        if (host === 'discross.net' || host.endsWith('.discross.net')) return url;
+    } catch (e) {
+        // If parsing fails, treat as external and proxy it.
+    }
     return `/imageProxy/external/${Buffer.from(url).toString('base64')}`;
 }
 
