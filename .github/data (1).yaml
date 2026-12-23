@@ -1,0 +1,4 @@
+Error : bad indentation of a mapping entry at line 13, column 2:
+     - package-ecosystem: "npm"
+     ^
+Line : undefined  undefined
