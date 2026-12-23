@@ -108,8 +108,30 @@ if (process.env.SENTRY_DSN) {
             }
 
             // Ignore upstream 403 or timeouts when scraping external news (AP News)
+            const messageHasApNewsHost = (text: string): boolean => {
+                if (!text) {
+                    return false;
+                }
+
+                const allowedHosts = new Set(['apnews.com', 'www.apnews.com']);
+                const urlCandidates = text.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+
+                for (const candidate of urlCandidates) {
+                    try {
+                        const host = new URL(candidate).hostname.toLowerCase();
+                        if (allowedHosts.has(host) || host.endsWith('.apnews.com')) {
+                            return true;
+                        }
+                    } catch {
+                        // Ignore non-URL tokens in message text.
+                    }
+                }
+
+                return false;
+            };
+
             if (
-                message.includes('apnews.com') ||
+                messageHasApNewsHost(message) ||
                 message.includes('HTTP 403 fetching') ||
                 (error && error.statusCode === 403)
             ) {
