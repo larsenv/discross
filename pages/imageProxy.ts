@@ -223,8 +223,18 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
         return;
     }
 
-    // Choose the appropriate protocol handler
-    const protocol = /^https:/i.test(URL) ? https : http;
+    let parsedUpstreamUrl;
+    try {
+        parsedUpstreamUrl = new URL(URL);
+    } catch (e) {
+        console.warn(`Image proxy: blocked invalid URL ${URL}`);
+        res.writeHead(400, { 'Content-Type': 'image/gif', 'Content-Length': EMPTY_GIF.length });
+        res.end(EMPTY_GIF);
+        return;
+    }
+
+    // Choose the appropriate protocol handler from the parsed canonical URL.
+    const protocol = parsedUpstreamUrl.protocol === 'https:' ? https : http;
 
     const options = {
         lookup: safeLookup,
@@ -239,7 +249,7 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
     };
 
     protocol
-        .get(URL, options, (proxyRes) => {
+        .get(parsedUpstreamUrl.href, options, (proxyRes) => {
             // If the upstream server returned an error, return a 1x1 transparent GIF so the
             // browser renders nothing rather than showing a broken image or error text.
             if (proxyRes.statusCode < 200 || proxyRes.statusCode >= 300) {
