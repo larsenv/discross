@@ -112,10 +112,19 @@
                             var result = await verify.json();
                             if (verify.ok && result.success) {
                                 var redirectField = document.getElementById('login-redirect');
-                                var target = (redirectField && redirectField.value) || '/server/';
-                                if (target.charAt(0) !== '/' || target.charAt(1) === '/') target = '/server/';
-                                target = target.split('#')[0];
-                                window.location.href = target + (target.indexOf('?') === -1 ? '?' : '&') + 'sessionID=' + encodeURIComponent(result.sessionID) + '#end';
+                                var rawTarget = (redirectField && redirectField.value) || '/server/';
+                                var parsedTarget;
+                                try {
+                                    parsedTarget = new URL(rawTarget, window.location.origin);
+                                } catch (e) {
+                                    parsedTarget = new URL('/server/', window.location.origin);
+                                }
+                                if (parsedTarget.origin !== window.location.origin || parsedTarget.pathname.indexOf('/server/') !== 0) {
+                                    parsedTarget = new URL('/server/', window.location.origin);
+                                }
+                                parsedTarget.hash = '';
+                                parsedTarget.searchParams.set('sessionID', result.sessionID);
+                                window.location.assign(parsedTarget.pathname + parsedTarget.search + '#end');
                             } else {
                                 if (!isConditional) alert('Passkey login failed: ' + (result.error || 'Unknown error'));
                             }
