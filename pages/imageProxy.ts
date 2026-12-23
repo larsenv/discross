@@ -234,6 +234,20 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
         return;
     }
 
+    // Additional SSRF hardening: only allow known upstream hosts.
+    // This keeps functionality for current proxy targets while preventing
+    // arbitrary external destinations.
+    const ALLOWED_UPSTREAM_HOSTS = new Set([
+        'cdn.discordapp.com',
+        'media.discordapp.net',
+    ]);
+    if (!ALLOWED_UPSTREAM_HOSTS.has(parsedUpstreamUrl.hostname.toLowerCase())) {
+        console.warn(`Image proxy: blocked non-allowlisted host ${parsedUpstreamUrl.hostname}`);
+        res.writeHead(400, { 'Content-Type': 'image/gif', 'Content-Length': EMPTY_GIF.length });
+        res.end(EMPTY_GIF);
+        return;
+    }
+
     // Choose the appropriate protocol handler from the parsed canonical URL.
     const protocol = parsedUpstreamUrl.protocol === 'https:' ? https : http;
 
