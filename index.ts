@@ -993,7 +993,7 @@ async function handleGet(req, res) {
             if (args[2] === 'external') {
                 const encodedUrl = req.url.slice('/fileProxy/external/'.length).split('?')[0];
                 const fullFileUrl = Buffer.from(encodedUrl, 'base64').toString();
-                const allowedHosts = ['transfer.archivete.am', 'transfer.notkiska.pw', 'x0.at'];
+                const allowedHosts = ['x0.at'];
                 try {
                     const parsed = new URL(fullFileUrl);
                     if (allowedHosts.includes(parsed.hostname)) {

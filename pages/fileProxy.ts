@@ -5,12 +5,7 @@ const { URL } = require('url');
 const { getTemplate } = require('./utils');
 const { isSafePublicUrl, safeLookup } = require('./imageProxy');
 
-const ALLOWED_FILE_PROXY_HOSTS = new Set([
-    'cdn.discordapp.com',
-    'transfer.archivete.am',
-    'transfer.notkiska.pw',
-    'x0.at',
-]);
+const ALLOWED_FILE_PROXY_HOSTS = new Set(['cdn.discordapp.com', 'x0.at']);
 
 // Proxied files are user uploads served from this origin. Anything a browser
 // would execute (HTML, SVG, XML, scripts) is downgraded to plain text, and the

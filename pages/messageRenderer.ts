@@ -530,11 +530,7 @@ function renderAttachments(messagetext, item, imagesCookie, tmpl_file_download) 
         // We proxy images to avoid hotlinking issues and to resize them if needed.
         // Files are served via a simple proxy that sets proper download headers.
         let url;
-        if (
-            /^https?:\/\/(?:www\.)?(transfer\.archivete\.am|transfer\.notkiska\.pw|x0\.at)\//i.test(
-                attachment.url || ''
-            )
-        ) {
+        if (/^https?:\/\/(?:www\.)?(x0\.at)\//i.test(attachment.url || '')) {
             const proxyBase =
                 isImage && imagesCookie === 1 ? '/imageProxy/external/' : '/fileProxy/external/';
             url = proxyBase + Buffer.from(attachment.url).toString('base64');

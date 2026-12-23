@@ -14,9 +14,7 @@ const embed_template = getTemplate('embed', 'message');
  */
 function proxyExternalFileUrl(url) {
     if (!url || typeof url !== 'string') return url;
-    if (
-        /^https?:\/\/(?:www\.)?(transfer\.archivete\.am|transfer\.notkiska\.pw|x0\.at)\//i.test(url)
-    ) {
+    if (/^https?:\/\/(?:www\.)?(x0\.at)\//i.test(url)) {
         return `/fileProxy/external/${Buffer.from(url).toString('base64')}`;
     }
     return url;

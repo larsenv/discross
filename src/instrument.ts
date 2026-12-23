@@ -130,11 +130,7 @@ if (process.env.SENTRY_DSN) {
                 return false;
             };
 
-            if (
-                messageHasApNewsHost(message) ||
-                message.includes('HTTP 403 fetching') ||
-                (error && error.statusCode === 403)
-            ) {
+            if (messageHasApNewsHost(message) || messageHasApNewsHost(error?.message)) {
                 return null;
             }
 
