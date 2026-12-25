@@ -1368,6 +1368,8 @@ function stripInvalidSessionParam(req) {
 }
 
 server.on('request', async (req, res) => {
+    // "//" and "/\\" read as the start of a host name, which new URL() rejects as invalid.
+    req.url = req.url.replace(/^[/\\]{2,}/, '/');
     // Security headers applied to every response. Set via setHeader (not
     // writeHead) so they persist through the many writeHead calls downstream.
     // Referrer-Policy is the important one here: sessions can ride in the URL
