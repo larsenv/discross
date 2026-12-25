@@ -1178,7 +1178,9 @@ async function handleDiscordOAuth(req, res, parsedurl) {
             res.end();
         }
     } catch (e) {
-        console.error('OAuth error:', e);
+        // A refused code was already logged above, with Discord's reason.
+        const refused = String(e?.message).startsWith('Discord did not accept');
+        (refused ? console.warn : console.error)('OAuth error:', e);
         res.writeHead(500, { 'Content-Type': 'text/html' });
         res.end(
             getTemplate('generic-error', 'misc').replace(
