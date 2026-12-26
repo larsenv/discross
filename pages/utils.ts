@@ -331,7 +331,10 @@ function generateSEOMetadata(
 ) {
     const baseUrl = getBaseUrl(req);
     const path = new URL(req.url, 'http://localhost').pathname;
-    const url = baseUrl + path;
+    // Search engines get one address per page. The socket can't tell us the public
+    // scheme (a proxy may terminate TLS), so canonical, og:url and JSON-LD use https.
+    const publicBaseUrl = baseUrl.replace(/^http:/, 'https:');
+    const url = publicBaseUrl + path;
 
     const title = options.title || 'Discross - Use Discord Anywhere';
     const description =
@@ -367,7 +370,7 @@ function generateSEOMetadata(
         '@context': 'https://schema.org',
         '@type': options.schemaType || 'WebApplication',
         name: siteName,
-        url: baseUrl,
+        url: publicBaseUrl,
         description: description,
         applicationCategory: 'CommunicationApplication',
         operatingSystem: 'Any with a web browser',
