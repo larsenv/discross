@@ -313,11 +313,14 @@ function getBaseUrl(req) {
     return scheme + '://' + host;
 }
 
-// Proxies append to these headers, so the first value is the browser's own.
-function firstHeaderValue(value) {
-    return String(value || '')
-        .split(',')[0]
-        .trim();
+// A proxy may append to these headers, so only the last value is sure to be ours:
+// the ones before it can come from the client.
+function lastHeaderValue(value) {
+    return (
+        String(value || '')
+            .split(',')
+            .pop() ?? ''
+    ).trim();
 }
 
 /**
@@ -333,12 +336,12 @@ function firstHeaderValue(value) {
  */
 function getPublicUrl(req) {
     const host =
-        firstHeaderValue(req.headers['x-forwarded-host']) || req.headers.host || 'localhost';
+        lastHeaderValue(req.headers['x-forwarded-host']) || req.headers.host || 'localhost';
     if (/^(?:[a-z0-9-]+\.)*discross\.net(?::\d+)?$/i.test(host)) return 'https://discross.net';
 
     const isHttps =
         req.socket?.encrypted ||
-        firstHeaderValue(req.headers['x-forwarded-proto']).toLowerCase() === 'https';
+        lastHeaderValue(req.headers['x-forwarded-proto']).toLowerCase() === 'https';
     return (isHttps ? 'https://' : 'http://') + host;
 }
 

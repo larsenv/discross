@@ -800,7 +800,7 @@ async function serveMainPage(
 
     const pageTitle = zip ? `TV Guide for ${zip} - Discross` : 'TV Guide - Discross';
     const seoDescription = zip
-        ? `View local TV listings and schedules for ${zip} on Discross, the universal Discord client.`
+        ? `Local TV listings and schedules for ${zip}, in a light page that loads on old browsers and game consoles.`
         : 'Local TV listings and schedules by ZIP code, in a light page that loads on old browsers and game consoles.';
 
     const response = renderTemplate(tv_template, {
