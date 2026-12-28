@@ -29,6 +29,7 @@ exports.processForgot = function (bot, req, res, args) {
         SEO_METADATA: generateSEOMetadata(req, {
             title: pageTitle,
             description: 'Recover your Discross account password.',
+            noindex: true,
         }),
     });
     res.writeHead(200, { 'Content-Type': 'text/html' });

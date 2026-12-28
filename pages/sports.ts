@@ -311,7 +311,7 @@ exports.processSports = async function processSports(req, res) {
         : logged_out_template;
 
     const pageTitle = `Sports Scores (${sport.label}) - Discross`;
-    const seoDescription = `Get live scores, schedules, and results for ${sport.label} games on Discross, the universal Discord client.`;
+    const seoDescription = `Live scores, schedules and results for ${sport.label} games, in a light page that loads on old browsers and game consoles.`;
 
     const response = renderTemplate(sports_template, {
         WHITE_THEME_ENABLED: themeClass,

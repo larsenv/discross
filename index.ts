@@ -123,6 +123,7 @@ const {
     toLocalPath,
     isCrossSiteRequest,
     generateSEOMetadata,
+    SITE_TITLE,
 } = require('./pages/utils');
 const { downgradeHtml, wantsSimpleHtml } = require('./pages/retroHtml');
 const { setSimpleMode, showUserAgent } = require('./pages/simpleMode');
@@ -1262,9 +1263,8 @@ const MESSAGE_PAGE_HEADINGS = {
     503: 'Discross is reconnecting',
 };
 
-const DEFAULT_PAGE_TITLE = 'Discross - Use Discord Anywhere';
-
-// Pages that never name themselves still carry {$PAGE_TITLE}/{$SEO_METADATA} in
+// Error messages and test pages never name themselves, so search engines are told
+// to leave them out. They still carry {$PAGE_TITLE}/{$SEO_METADATA} in
 // the shared head. Only the <head> is touched, so text in the page body (such as
 // a chat message) can never trigger the substitution.
 function fillHeadDefaults(req, html) {
@@ -1272,8 +1272,8 @@ function fillHeadDefaults(req, html) {
     if (headEnd === -1) return html;
     const head = html
         .slice(0, headEnd)
-        .replace('{$PAGE_TITLE}', escapeHtml(DEFAULT_PAGE_TITLE))
-        .replace('{$SEO_METADATA}', () => generateSEOMetadata(req));
+        .replace('{$PAGE_TITLE}', escapeHtml(SITE_TITLE))
+        .replace('{$SEO_METADATA}', () => generateSEOMetadata(req, { noindex: true }));
     return head + html.slice(headEnd);
 }
 

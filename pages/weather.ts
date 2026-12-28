@@ -464,7 +464,7 @@ exports.processWeather = async function processWeather(req, res) {
     const pageTitle = city.trim() ? `Weather in ${city} - Discross` : 'Weather - Discross';
     const seoDescription = city.trim()
         ? `Get current weather conditions and 5-day forecast for ${city} on Discross, the universal Discord client.`
-        : 'Get current weather conditions and forecasts for cities worldwide on Discross.';
+        : 'Current weather conditions and forecasts for cities worldwide, in a light page that loads on old browsers and game consoles.';
 
     const response = renderTemplate(weather_template, {
         WHITE_THEME_ENABLED: themeClass,

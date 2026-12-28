@@ -336,7 +336,7 @@ exports.processSearch = async function processSearch(bot, req, res) {
 
     const pageTitle = 'Search - Discross';
     const seoDescription =
-        'Search the web or your Discord messages on Discross, the universal Discord client.';
+        'Search the web or your Discord messages from a light page that works on old browsers and game consoles.';
 
     const response = renderTemplate(search_template, {
         WHITE_THEME_ENABLED: themeClass,

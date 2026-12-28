@@ -51,7 +51,7 @@
     "bugs": {
         "url": "https://github.com/larsenv/discross/issues"
     },
-    "homepage": "http://discross.net/",
+    "homepage": "https://discross.net/",
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@types/async-lock": "^1.4.2",
