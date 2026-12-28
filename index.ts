@@ -1178,7 +1178,9 @@ async function handleDiscordOAuth(req, res, parsedurl) {
             res.end();
         }
     } catch (e) {
-        console.error('OAuth error:', e);
+        // A refused code was already logged above, with Discord's reason.
+        const refused = String(e?.message).startsWith('Discord did not accept');
+        (refused ? console.warn : console.error)('OAuth error:', e);
         res.writeHead(500, { 'Content-Type': 'text/html' });
         res.end(
             getTemplate('generic-error', 'misc').replace(
@@ -1368,6 +1370,8 @@ function stripInvalidSessionParam(req) {
 }
 
 server.on('request', async (req, res) => {
+    // "//" and "/\\" read as the start of a host name, which new URL() rejects as invalid.
+    req.url = req.url.replace(/^[/\\]{2,}/, '/');
     // Security headers applied to every response. Set via setHeader (not
     // writeHead) so they persist through the many writeHead calls downstream.
     // Referrer-Policy is the important one here: sessions can ride in the URL

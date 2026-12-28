@@ -102,6 +102,22 @@ if (process.env.SENTRY_DSN) {
             }
 
             // Ignore expected Discord DM failures (user closed DMs, bot has no mutual guilds)
+            // Missing channel permissions, clients that hang up and slow third-party hosts
+            // are answered with an error page; there is nothing to fix in the server.
+            const failure = (error && error.message) || '';
+            const allText = `${message} ${(event.exception?.values || []).map((v: any) => v.value || '').join(' ')}`;
+            if (
+                (error && (error.code === 50001 || error.code === 50013)) ||
+                allText.includes('Missing Access') ||
+                allText.includes('"Manage Webhooks" permission') ||
+                (error &&
+                    error.code === 'ECONNRESET' &&
+                    (failure === 'aborted' || failure === 'socket hang up')) ||
+                failure === 'Upstream file request timed out' ||
+                failure === 'Request timed out'
+            ) {
+                return null;
+            }
             if (
                 (error && (error.code === 50278 || error.code === 50007)) ||
                 message.includes('50278') ||
