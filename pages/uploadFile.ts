@@ -17,6 +17,7 @@ const {
 const { getOrCreateWebhook, sendWithWebhook } = require('./webhookCache');
 const { checkSlowMode, recordSend } = require('./slowMode');
 const mime = require('mime-types');
+const { UPLOAD_HOST } = require('../src/uploadHost');
 
 // The message lands inside an inline <script>, so emit it as a JS string
 // literal rather than splicing raw text into quotes.
@@ -30,7 +31,7 @@ const UPLOAD_MAX_RETRIES = 3;
 const RETRYABLE_STATUSES = [429, 500, 502, 503, 504];
 const RETRYABLE_CODES = ['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_FAIL', 'EPIPE'];
 
-// One attempt at posting the file to x0.at. The file is streamed from disk
+// One attempt at posting the file to the upload host. The file is streamed from disk
 // rather than read into memory: uploads can be up to 498 MB, and a few of them
 // in flight at once used to be enough to exhaust the process.
 function uploadAttempt(filePath, fileSize, head, tail, boundary) {
@@ -43,9 +44,9 @@ function uploadAttempt(filePath, fileSize, head, tail, boundary) {
         };
 
         const options = {
-            hostname: 'x0.at',
+            hostname: UPLOAD_HOST,
             port: 443,
-            path: '/',
+            path: '/upload.php',
             method: 'POST',
             headers: {
                 'Content-Type': `multipart/form-data; boundary=${boundary}`,
@@ -72,13 +73,21 @@ function uploadAttempt(filePath, fileSize, head, tail, boundary) {
             });
             res.on('end', () => {
                 if (res.statusCode === 200) {
-                    const x0Url = data.trim();
-                    // Validate that the response is a valid URL
-                    if (!x0Url || !x0Url.startsWith('https://x0.at/')) {
-                        settle(reject, new Error(`Invalid URL received from x0.at: ${x0Url}`));
+                    // pomf replies with {"success": true, "files": [{"url": "..."}]}
+                    let fileUrl;
+                    try {
+                        fileUrl = JSON.parse(data).files[0].url;
+                    } catch {
+                        fileUrl = undefined;
+                    }
+                    if (!String(fileUrl).startsWith(`https://${UPLOAD_HOST}/`)) {
+                        settle(
+                            reject,
+                            new Error(`Invalid reply from ${UPLOAD_HOST}: ${data.slice(0, 200)}`)
+                        );
                         return;
                     }
-                    settle(resolve, x0Url);
+                    settle(resolve, fileUrl);
                 } else {
                     const err: any = new Error(
                         `Upload failed with status ${res.statusCode}: ${data}`
@@ -116,20 +125,17 @@ function uploadAttempt(filePath, fileSize, head, tail, boundary) {
     });
 }
 
-// Upload file to x0.at and return the URL
+// Upload a file to the upload host and return its URL
 async function uploadToTransfer(filePath, filename) {
     const contentType = mime.lookup(filename) || 'application/octet-stream';
     const sanitizedFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
     const { size: fileSize } = await fs.promises.stat(filePath);
 
     // Build the multipart/form-data framing; the file body itself is streamed.
-    const boundary = '----X0Boundary' + crypto.randomBytes(16).toString('hex');
+    const boundary = '----DiscrossBoundary' + crypto.randomBytes(16).toString('hex');
     const head = Buffer.from(
         `--${boundary}\r\n` +
-            `Content-Disposition: form-data; name="keep_name"\r\n\r\n` +
-            `1\r\n` +
-            `--${boundary}\r\n` +
-            `Content-Disposition: form-data; name="file"; filename="${sanitizedFilename}"\r\n` +
+            `Content-Disposition: form-data; name="files[]"; filename="${sanitizedFilename}"\r\n` +
             `Content-Type: ${contentType}\r\n\r\n`
     );
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
@@ -367,12 +373,12 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                             ? messageText.replace(/\[Uploading:.*?\]/g, '').trim()
                             : '';
 
-                        // Upload file to x0.at
+                        // Upload the file
                         const transferUrl = await uploadToTransfer(
                             filePath,
                             file.originalFilename || file.name || 'uploaded_file'
                         ).catch((uploadError) => {
-                            console.warn('Error uploading to x0.at:', uploadError);
+                            console.warn(`Error uploading to ${UPLOAD_HOST}:`, uploadError);
                             if (isTraditionalSubmission) {
                                 res.writeHead(500, { 'Content-Type': 'text/html' });
                                 res.end(
@@ -394,7 +400,7 @@ exports.uploadFile = async function uploadFile(bot, req, res, args, discordID) {
                         });
                         if (transferUrl === undefined) return;
 
-                        // Send any text typed alongside the file, then the x0.at link.
+                        // Send any text typed alongside the file, then the file's link.
                         // Trim the text (never the link) to fit Discord's 2000 limit.
                         const link = String(transferUrl);
                         const maxTextLength = Math.max(0, 2000 - link.length - 1);

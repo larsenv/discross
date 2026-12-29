@@ -97,6 +97,7 @@ const { imageProxy } = require('./pages/imageProxy');
 const { fileProxy } = require('./pages/fileProxy');
 const { toggleImages } = require('./pages/toggleImages');
 const { uploadFile } = require('./pages/uploadFile');
+const { PROXIED_UPLOAD_HOSTS } = require('./src/uploadHost');
 const senddrawing = require('./pages/sendDrawing');
 const { handleServerIcon } = require('./pages/serverIconHandler');
 
@@ -1010,7 +1011,7 @@ async function handleGet(req, res) {
                     const parsed = new URL(fullFileUrl);
                     const isAllowedExternalUrl =
                         parsed.protocol === 'https:' &&
-                        parsed.hostname === 'x0.at' &&
+                        PROXIED_UPLOAD_HOSTS.includes(parsed.hostname) &&
                         !parsed.username &&
                         !parsed.password &&
                         (parsed.port === '' || parsed.port === '443');

@@ -1,6 +1,7 @@
 'use strict';
 require('dotenv').config({ quiet: true });
 const Sentry = require('@sentry/node');
+const { UPLOAD_HOST } = require('./uploadHost');
 
 if (process.env.SENTRY_DSN) {
     Sentry.init({
@@ -33,23 +34,21 @@ if (process.env.SENTRY_DSN) {
                 return null;
             }
 
-            // Ignore transient third-party upload provider (x0.at) errors (5xx, timeouts, DNS)
+            // Ignore transient third-party upload host errors (5xx, timeouts, DNS)
             const extraStr = event.extra ? JSON.stringify(event.extra) : '';
             const exceptionText = (event.exception?.values || [])
                 .map((v: any) => `${v.type || ''} ${v.value || ''}`)
                 .join(' ');
             if (
-                message.includes('x0.at') ||
-                extraStr.includes('x0.at') ||
-                exceptionText.includes('x0.at') ||
+                message.includes(UPLOAD_HOST) ||
+                extraStr.includes(UPLOAD_HOST) ||
+                exceptionText.includes(UPLOAD_HOST) ||
                 message.includes('Upload failed with status') ||
                 extraStr.includes('Upload failed with status') ||
                 exceptionText.includes('Upload failed with status') ||
                 message.includes('Upload timeout - file may be too large') ||
                 extraStr.includes('Upload timeout - file may be too large') ||
-                exceptionText.includes('Upload timeout - file may be too large') ||
-                message.includes('Error uploading to x0.at') ||
-                extraStr.includes('Error uploading to x0.at')
+                exceptionText.includes('Upload timeout - file may be too large')
             ) {
                 return null;
             }

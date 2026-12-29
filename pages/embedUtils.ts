@@ -1,5 +1,6 @@
 'use strict';
 const escape = require('escape-html');
+const { isUploadHostUrl } = require('../src/uploadHost');
 const { renderDiscordMarkdown } = require('./discordMarkdown');
 const { formatDateWithTimezone } = require('../src/timezoneUtils');
 const { normalizeWeirdUnicode } = require('./unicodeUtils');
@@ -14,7 +15,7 @@ const embed_template = getTemplate('embed', 'message');
  */
 function proxyExternalFileUrl(url) {
     if (!url || typeof url !== 'string') return url;
-    if (/^https?:\/\/(?:www\.)?(x0\.at)\//i.test(url)) {
+    if (isUploadHostUrl(url)) {
         return `/fileProxy/external/${Buffer.from(url).toString('base64')}`;
     }
     return url;
