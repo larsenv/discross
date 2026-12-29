@@ -38,6 +38,8 @@ const SPORTS = [
 
 const ESPN_HOST = 'site.api.espn.com';
 
+const MAX_SPORTS_BYTES = 10 * 1024 * 1024;
+
 function fetchJson(path) {
     return new Promise<any>((resolve, reject) => {
         const req = https.request(
@@ -54,7 +56,14 @@ function fetchJson(path) {
             },
             (res) => {
                 let body = '';
+                let bytes = 0;
+                res.on('error', reject);
                 res.on('data', (chunk) => {
+                    bytes += chunk.length;
+                    if (bytes > MAX_SPORTS_BYTES) {
+                        res.destroy(new Error('ESPN API response too large'));
+                        return;
+                    }
                     body += chunk;
                 });
                 res.on('end', () => {

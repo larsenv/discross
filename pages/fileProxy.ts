@@ -84,12 +84,16 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
                 [301, 302, 303, 307, 308].includes(proxyRes.statusCode) &&
                 proxyRes.headers['location']
             ) {
-                proxyRes.resume();
+                proxyRes.destroy();
                 try {
                     const nextUrl = new URL(proxyRes.headers['location'], normalizedUrl).href;
                     return exports.fileProxy(res, nextUrl, req, redirects + 1);
                 } catch (e) {
-                    // fall through if URL is invalid
+                    if (!res.headersSent) {
+                        res.writeHead(502, { 'Content-Type': 'text/html' });
+                        res.end(getTemplate('generic-error', 'misc'));
+                    }
+                    return;
                 }
             }
 

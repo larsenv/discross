@@ -2,6 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const https = require('https');
 const auth = require('../src/authentication');
 const { formidable } = require('formidable');
@@ -122,7 +123,7 @@ async function uploadToTransfer(filePath, filename) {
     const { size: fileSize } = await fs.promises.stat(filePath);
 
     // Build the multipart/form-data framing; the file body itself is streamed.
-    const boundary = '----X0Boundary' + Date.now().toString(16);
+    const boundary = '----X0Boundary' + crypto.randomBytes(16).toString('hex');
     const head = Buffer.from(
         `--${boundary}\r\n` +
             `Content-Disposition: form-data; name="keep_name"\r\n\r\n` +

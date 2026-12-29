@@ -229,7 +229,17 @@ function dominosRequest(options, body?) {
 
         const req = https.request(options, (res) => {
             let data = '';
-            res.on('data', (chunk) => (data += chunk));
+            let bytes = 0;
+            const MAX_FOOD_BYTES = 10 * 1024 * 1024;
+            res.on('error', reject);
+            res.on('data', (chunk) => {
+                bytes += chunk.length;
+                if (bytes > MAX_FOOD_BYTES) {
+                    res.destroy(new Error('Food API response too large'));
+                    return;
+                }
+                data += chunk;
+            });
             res.on('end', () => {
                 try {
                     resolve({ status: res.statusCode, data: JSON.parse(data) });

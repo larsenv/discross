@@ -64,7 +64,15 @@ function httpsRequest(options, postBody?, maxRedirects?) {
                     .catch(reject);
             }
             const chunks = [];
+            let receivedBytes = 0;
+            const MAX_TV_BYTES = 10 * 1024 * 1024;
+            res.on('error', reject);
             res.on('data', function (chunk) {
+                receivedBytes += chunk.length;
+                if (receivedBytes > MAX_TV_BYTES) {
+                    res.destroy(new Error('TVPassport response too large'));
+                    return;
+                }
                 chunks.push(chunk);
             });
             res.on('end', function () {

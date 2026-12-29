@@ -82,21 +82,27 @@ async function handleServerIcon(bot, res, serverID, iconHash, theme = 'dark') {
         try {
             const isAnimated = guild.icon.startsWith('a_');
             const iconUrl = `https://cdn.discordapp.com/icons/${serverID}/${guild.icon}.${isAnimated ? 'gif' : 'png'}?size=128`;
-            const response = await fetch(iconUrl);
+            const response = await fetch(iconUrl, { signal: AbortSignal.timeout(10000) });
 
             if (response.ok) {
-                const buffer = Buffer.from(await response.arrayBuffer());
+                const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
+                if (contentLength <= 5 * 1024 * 1024) {
+                    const buffer = Buffer.from(await response.arrayBuffer());
+                    if (buffer.length <= 5 * 1024 * 1024) {
+                        // Create directory if it doesn't exist
+                        await fs.promises.mkdir(iconDir, { recursive: true });
 
-                // Create directory if it doesn't exist
-                await fs.promises.mkdir(iconDir, { recursive: true });
+                        // Convert to GIF and save
+                        const gifBuffer = isAnimated
+                            ? buffer
+                            : await sharp(buffer).gif().toBuffer();
 
-                // Convert to GIF and save
-                const gifBuffer = isAnimated ? buffer : await sharp(buffer).gif().toBuffer();
+                        await fs.promises.writeFile(iconPath, gifBuffer);
 
-                await fs.promises.writeFile(iconPath, gifBuffer);
-
-                serveGif(res, gifBuffer);
-                return;
+                        serveGif(res, gifBuffer);
+                        return;
+                    }
+                }
             }
         } catch (err) {
             console.error('Error fetching icon from Discord CDN:', err);

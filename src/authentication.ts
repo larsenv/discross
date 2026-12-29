@@ -1028,10 +1028,15 @@ exports.getPasskeyOptions = function (discordID, type = 'register', rpId = 'loca
 };
 
 exports.verifyPasskey = async function (discordID, type, response) {
-    if (!response.id || !response.rawId) return { success: false, error: 'Invalid response' };
+    if (!response || typeof response !== 'object' || !response.id || !response.rawId) {
+        return { success: false, error: 'Invalid response' };
+    }
 
     if (type === 'register') {
-        if (!response.clientDataJSON || !response.attestationObject) {
+        if (
+            typeof response.clientDataJSON !== 'string' ||
+            typeof response.attestationObject !== 'string'
+        ) {
             return { success: false, error: 'Missing attestation data' };
         }
         // Recover the challenge from the client data so we can look up what we
@@ -1072,8 +1077,13 @@ exports.verifyPasskey = async function (discordID, type, response) {
         return { success: true };
     } else {
         // The login client nests the assertion under `response.response`.
-        const assertion = response.response || {};
-        if (!assertion.clientDataJSON || !assertion.authenticatorData || !assertion.signature) {
+        const assertion =
+            response.response && typeof response.response === 'object' ? response.response : {};
+        if (
+            typeof assertion.clientDataJSON !== 'string' ||
+            typeof assertion.authenticatorData !== 'string' ||
+            typeof assertion.signature !== 'string'
+        ) {
             return { success: false, error: 'Missing assertion data' };
         }
         let clientData;

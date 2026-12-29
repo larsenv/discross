@@ -145,7 +145,7 @@
             if (!Object.prototype.hasOwnProperty.call(window.EMOJI_CATEGORIES, catName)) continue;
 
             h3 = document.createElement('h3');
-            h3.innerHTML = catName;
+            h3.appendChild(document.createTextNode(catName));
             h3.style.margin = '12px 4px 4px 4px';
             h3.style.color = '#8e9297';
             h3.style.fontSize = '12px';
@@ -238,8 +238,10 @@
         var entries = [];
 
         function add(emoji, isCustom) {
-            var name = splitWords(emoji.name).join(' ');
-            var key = isCustom ? '' : emoji.code.replace('.gif', '');
+            var emojiName = typeof emoji === 'string' ? emoji : emoji.name;
+            var emojiCode = typeof emoji === 'string' ? emoji : emoji.code;
+            var name = splitWords(emojiName).join(' ');
+            var key = isCustom ? '' : String(emojiCode || '').replace('.gif', '');
             entries.push({
                 emoji: emoji,
                 custom: isCustom,

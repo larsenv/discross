@@ -178,8 +178,8 @@ async function readStaticData(entry) {
     // Always apply global replacements for client-side JS and other static files
     const content = data
         .toString()
-        .replaceAll('{{DISCORD_CLIENT_ID}}', DISCORD_CLIENT_ID)
-        .replaceAll('{{DISCORD_REDIRECT_URL}}', DISCORD_REDIRECT_URL);
+        .replaceAll('{{DISCORD_CLIENT_ID}}', DISCORD_CLIENT_ID || '')
+        .replaceAll('{{DISCORD_REDIRECT_URL}}', DISCORD_REDIRECT_URL || '');
     return Buffer.from(content, 'utf8');
 }
 
@@ -611,6 +611,11 @@ async function handlePost(req, res) {
                     res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
                     return;
                 }
+                if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ success: false, error: 'Invalid JSON payload' }));
+                    return;
+                }
                 let discordID;
 
                 if (type === 'login') {
@@ -788,7 +793,9 @@ async function handleGet(req, res) {
                 }
             } else {
                 const redirectPath = discordID
-                    ? `/channels/${args[2]}#end`
+                    ? isValidSnowflake(args[2])
+                        ? `/channels/${args[2]}#end`
+                        : '/server/'
                     : '/login.html?redirect=' + encodeURIComponent(req.url);
                 res.writeHead(discordID ? 302 : 303, { Location: redirectPath });
                 res.end();
@@ -1102,6 +1109,7 @@ async function handleDiscordOAuth(req, res, parsedurl) {
                     redirect_uri: DISCORD_REDIRECT_URL,
                 }),
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                signal: AbortSignal.timeout(15000),
             });
             const tokenData = await tokenResponse.json();
             if (!tokenData.access_token) {
@@ -1143,9 +1151,17 @@ async function handleDiscordOAuth(req, res, parsedurl) {
                     const isAnimated = srv.icon.startsWith('a_');
                     const ext = isAnimated ? 'gif' : 'png';
                     const iconUrl = `https://cdn.discordapp.com/icons/${srv.serverID}/${srv.icon}.${ext}?size=128`;
-                    const iconResponse = await fetch(iconUrl);
+                    const iconResponse = await fetch(iconUrl, {
+                        signal: AbortSignal.timeout(10000),
+                    });
                     if (iconResponse.ok) {
+                        const contentLength = parseInt(
+                            iconResponse.headers.get('content-length') || '0',
+                            10
+                        );
+                        if (contentLength > 5 * 1024 * 1024) continue;
                         const buffer = Buffer.from(await iconResponse.arrayBuffer());
+                        if (buffer.length > 5 * 1024 * 1024) continue;
                         const finalPath = path.resolve(
                             serverDir,
                             sanitizer(`${srv.icon.replace('a_', '')}.gif`)
