@@ -73,14 +73,8 @@ exports.sendMeta = async function (bot, req, res, channelId) {
         const userAgentStr = req.headers['user-agent'];
         const client = parseUserAgent(userAgentStr);
 
-        // Use discross.net as fallback if host is local or not provided,
-        // to help Discord's proxy fetch the icons.
-        let baseUrl = 'http://discross.net';
-        const host = req.headers.host;
-        if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
-            const proto = req.headers['x-forwarded-proto'] || 'http';
-            baseUrl = `${proto}://${host}`;
-        }
+        // Use discross.net so Discord's media proxy always fetches from our canonical host.
+        const baseUrl = 'https://discross.net';
 
         const clientIcon = client
             ? `${baseUrl}/resources/images/clients/${client.id}.png`

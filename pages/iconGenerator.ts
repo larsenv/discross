@@ -77,6 +77,13 @@ async function generatePlaceholderIcon(serverName, theme = 'dark') {
     const FONT_SIZES = [64, 48, 40, 32, 32];
     const fontSize = FONT_SIZES[acronym.length - 1] ?? 24;
 
+    const safeAcronym = String(acronym)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
     // Create SVG with text
     const svg = `
     <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
@@ -89,7 +96,7 @@ async function generatePlaceholderIcon(serverName, theme = 'dark') {
         fill="${textColor}" 
         text-anchor="middle" 
         dominant-baseline="central"
-      >${acronym}</text>
+      >${safeAcronym}</text>
     </svg>
   `;
 

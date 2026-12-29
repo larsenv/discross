@@ -192,12 +192,16 @@ function handleFileSelect(input) {
 }
 
 function uploadFile(file) {
+    var channelEl = document.getElementById('channel');
+    var sessionEl = document.getElementById('sessionID');
+    var messageInput = document.getElementById('message');
+    if (!channelEl || !sessionEl || !messageInput) return;
+
     var formData = new FormData();
     formData.append('file', file);
-    formData.append('channel', document.getElementById('channel').value);
-    formData.append('sessionID', document.getElementById('sessionID').value);
+    formData.append('channel', channelEl.value);
+    formData.append('sessionID', sessionEl.value);
 
-    var messageInput = document.getElementById('message');
     var originalPlaceholder = messageInput.placeholder;
     messageInput.disabled = true;
     messageInput.placeholder = 'Uploading: ' + file.name + '...';
@@ -209,8 +213,14 @@ function uploadFile(file) {
         messageInput.disabled = false;
         messageInput.placeholder = originalPlaceholder;
         if (xhr.status === 200) {
-            var response = JSON.parse(xhr.responseText);
-            if (response.success) {
+            var response;
+            try {
+                response = JSON.parse(xhr.responseText);
+            } catch (e) {
+                alert('Upload failed: invalid server response');
+                return;
+            }
+            if (response && response.success) {
                 // Clear input and refocus
                 messageInput.value = '';
                 if (typeof autoResize === 'function') autoResize(messageInput);
@@ -219,7 +229,7 @@ function uploadFile(file) {
                 // Optional: Refresh message container to show the new message
                 // For now, we rely on the user refreshing or the periodic refresh
             } else {
-                alert('Upload failed: ' + response.error);
+                alert('Upload failed: ' + (response ? response.error : 'unknown error'));
             }
         } else {
             alert('Upload failed with status ' + xhr.status);
@@ -275,6 +285,7 @@ function handleMessageKeydown(event) {
         var message = document.getElementById('message');
         if (message && message.value && message.value.replace(/^\s+|\s+$/g, '') !== '') {
             var form = message.form;
+            if (!form) return false;
             if (typeof sendMessageOrFile === 'function') {
                 if (sendMessageOrFile()) {
                     form.submit();

@@ -704,7 +704,15 @@ async function handleGet(req, res) {
                     if (discordID || type === 'login') {
                         const rawHost =
                             req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
-                        const rpId = String(rawHost).split(',')[0].trim().split(':')[0];
+                        const lastHost = String(rawHost).split(',').pop().trim().split(':')[0];
+                        const configuredRpId = process.env.WEBAUTHN_RP_ID;
+                        const rpId =
+                            configuredRpId ||
+                            (/^(?:[a-z0-9-]+\.)*discross\.net$/i.test(lastHost)
+                                ? 'discross.net'
+                                : lastHost === 'localhost' || lastHost === '127.0.0.1'
+                                  ? lastHost
+                                  : 'discross.net');
                         const options = auth.getPasskeyOptions(discordID, type, rpId);
                         res.writeHead(200, { 'Content-Type': 'application/json' });
                         res.end(JSON.stringify(options));

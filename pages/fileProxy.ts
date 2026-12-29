@@ -42,7 +42,7 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
         return;
     }
 
-    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+    if (parsedUrl.protocol !== 'https:') {
         if (!res.headersSent) {
             res.writeHead(403, { 'Content-Type': 'text/html' });
             res.end(getTemplate('no-permission', 'misc'));

@@ -13,7 +13,13 @@ const embed_template = getTemplate('embed', 'message');
  * Encode an external file URL for use with the /fileProxy/external/ route.
  */
 function proxyExternalFileUrl(url) {
-    if (!url || typeof url !== 'string') return url;
+    if (!url || typeof url !== 'string') return '';
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    } catch {
+        return '';
+    }
     if (/^https?:\/\/(?:www\.)?(x0\.at)\//i.test(url)) {
         return `/fileProxy/external/${Buffer.from(url).toString('base64')}`;
     }
@@ -226,11 +232,14 @@ function processEmbeds(embeds, imagesCookie, animationsCookie = 1, clientTimezon
             const providerName = embed.provider?.name
                 ? escape(normalizeWeirdUnicode(embed.provider.name))
                 : '';
+            const safeProviderUrl = embed.provider?.url
+                ? proxyExternalFileUrl(embed.provider.url)
+                : '';
             const providerHtml = providerName
                 ? render('embed/provider', {
-                      CONTENT: embed.provider.url
+                      CONTENT: safeProviderUrl
                           ? render('embed/author-link', {
-                                URL: escape(proxyExternalFileUrl(embed.provider.url)),
+                                URL: escape(safeProviderUrl),
                                 CONTENT: providerName,
                             })
                           : providerName,
@@ -242,6 +251,7 @@ function processEmbeds(embeds, imagesCookie, animationsCookie = 1, clientTimezon
                 ? escape(normalizeWeirdUnicode(embed.author.name))
                 : '';
             const authorIconUrl = embedIconUrl(embed.author);
+            const safeAuthorUrl = embed.author?.url ? proxyExternalFileUrl(embed.author.url) : '';
             const authorHtml = authorName
                 ? render('embed/author-row', {
                       ICON:
@@ -250,9 +260,9 @@ function processEmbeds(embeds, imagesCookie, animationsCookie = 1, clientTimezon
                                     URL: escape(proxyExternalImageUrl(authorIconUrl)),
                                 })
                               : '',
-                      CONTENT: embed.author.url
+                      CONTENT: safeAuthorUrl
                           ? render('embed/author-link', {
-                                URL: escape(proxyExternalFileUrl(embed.author.url)),
+                                URL: escape(safeAuthorUrl),
                                 CONTENT: authorName,
                             })
                           : authorName,
@@ -262,11 +272,12 @@ function processEmbeds(embeds, imagesCookie, animationsCookie = 1, clientTimezon
             // Title: Discord renders inline markdown in titles, and colours the
             // title as a link only when the embed has a URL.
             const titleMarkup = embed.title ? markdown(normalizeWeirdUnicode(embed.title)) : '';
+            const safeEmbedUrl = embed.url ? proxyExternalFileUrl(embed.url) : '';
             const titleHtml = titleMarkup
                 ? render('embed/title', {
-                      CONTENT: embed.url
+                      CONTENT: safeEmbedUrl
                           ? render('embed/title-link', {
-                                URL: escape(proxyExternalFileUrl(embed.url)),
+                                URL: escape(safeEmbedUrl),
                                 CONTENT: titleMarkup,
                             })
                           : titleMarkup,
@@ -315,8 +326,7 @@ function processEmbeds(embeds, imagesCookie, animationsCookie = 1, clientTimezon
             } else if (showImages && imageUrl) {
                 imageHtml = render('embed/media', {
                     CONTENT: renderEmbedImage(imageUrl, {
-                        linkUrl:
-                            embed.isVideo && embed.url ? proxyExternalFileUrl(embed.url) : null,
+                        linkUrl: embed.isVideo && safeEmbedUrl ? safeEmbedUrl : null,
                         isVideo: embed.isVideo,
                         spoiler: embed.spoiler,
                     }),

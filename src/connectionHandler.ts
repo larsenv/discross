@@ -230,8 +230,18 @@ exports.startWsServer = function (server) {
         console.info('A client connected.');
         console.info(`${clients.size} clients are now connected.`);
 
+        let busy = false;
+        let lastMsgAt = 0;
         ws.on('message', async function incoming(message) {
-            await processMessage(ws, state, message);
+            const now = Date.now();
+            if (busy || now - lastMsgAt < 100) return;
+            busy = true;
+            lastMsgAt = now;
+            try {
+                await processMessage(ws, state, message);
+            } finally {
+                busy = false;
+            }
         });
 
         ws.on('close', function close() {

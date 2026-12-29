@@ -663,6 +663,13 @@ exports.beginTOTPSetup = async function (discordID, username) {
 };
 
 exports.verifyAndEnableTOTP = async function (discordID, password, token) {
+    const rateKey = `totp-enable:${discordID}`;
+    if (isRateLimited(rateKey, CODE_MAX_FAILS)) {
+        return {
+            success: false,
+            error: 'Too many failed attempts. Please try again later.',
+        };
+    }
     const user = querySingle('SELECT hashedPassword, totp_secret FROM users WHERE discordID=?', [
         discordID,
     ]);
@@ -674,7 +681,10 @@ exports.verifyAndEnableTOTP = async function (discordID, password, token) {
         };
 
     const correctPassword = await bcrypt.compare(password || '', user.hashedPassword);
-    if (!correctPassword) return { success: false, error: 'Incorrect password.' };
+    if (!correctPassword) {
+        registerFailure(rateKey, CODE_WINDOW_MS);
+        return { success: false, error: 'Incorrect password.' };
+    }
 
     const time = unixTime();
     const pending = querySingle(
@@ -692,7 +702,11 @@ exports.verifyAndEnableTOTP = async function (discordID, password, token) {
         });
     } catch (e) {}
 
-    if (!result.valid) return { success: false, error: 'Invalid code. Please try again.' };
+    if (!result.valid) {
+        registerFailure(rateKey, CODE_WINDOW_MS);
+        return { success: false, error: 'Invalid code. Please try again.' };
+    }
+    clearFailures(rateKey);
 
     queryRun('UPDATE users SET totp_secret=? WHERE discordID=?', [pending.secret, discordID]);
     queryRun('DELETE FROM pending_totp WHERE discordID=?', [discordID]);
@@ -709,6 +723,13 @@ exports.verifyAndEnableTOTP = async function (discordID, password, token) {
 };
 
 exports.disableTOTP = async function (discordID, password) {
+    const rateKey = `totp-disable:${discordID}`;
+    if (isRateLimited(rateKey, CODE_MAX_FAILS)) {
+        return {
+            success: false,
+            error: 'Too many failed attempts. Please try again later.',
+        };
+    }
     const user = querySingle('SELECT hashedPassword, totp_secret FROM users WHERE discordID=?', [
         discordID,
     ]);
@@ -716,7 +737,11 @@ exports.disableTOTP = async function (discordID, password) {
     if (!user.totp_secret) return { success: false, error: '2FA is not enabled on this account.' };
 
     const correctPassword = await bcrypt.compare(password || '', user.hashedPassword);
-    if (!correctPassword) return { success: false, error: 'Incorrect password.' };
+    if (!correctPassword) {
+        registerFailure(rateKey, CODE_WINDOW_MS);
+        return { success: false, error: 'Incorrect password.' };
+    }
+    clearFailures(rateKey);
 
     queryRun('UPDATE users SET totp_secret=NULL WHERE discordID=?', [discordID]);
     queryRun('DELETE FROM backup_codes WHERE discordID=?', [discordID]);
@@ -730,11 +755,22 @@ exports.getTOTPStatus = function (discordID) {
 };
 
 exports.changePassword = async function (discordID, currentPassword, newPassword) {
+    const rateKey = `pw-change:${discordID}`;
+    if (isRateLimited(rateKey, LOGIN_ACCOUNT_MAX_FAILS)) {
+        return {
+            status: 'error',
+            reason: 'Too many failed attempts. Please try again later.',
+        };
+    }
     const match = querySingle('SELECT hashedPassword FROM users WHERE discordID=?', [discordID]);
     if (!match) return { status: 'error', reason: 'User not found.' };
 
     const correctPassword = await bcrypt.compare(currentPassword, match.hashedPassword);
-    if (!correctPassword) return { status: 'error', reason: 'Current password is incorrect.' };
+    if (!correctPassword) {
+        registerFailure(rateKey, LOGIN_WINDOW_MS);
+        return { status: 'error', reason: 'Current password is incorrect.' };
+    }
+    clearFailures(rateKey);
 
     const tested = validatePassword(newPassword);
     if (!tested.strong) return { status: 'error', reason: tested.errors.join('\n') };
@@ -1049,7 +1085,14 @@ exports.verifyPasskey = async function (discordID, type, response) {
         } catch {
             return { success: false, error: 'Invalid client data' };
         }
-        const challenge = consumePasskeyChallenge((clientData.challenge || '').replace(/=+$/, ''));
+        if (
+            !clientData ||
+            typeof clientData !== 'object' ||
+            typeof clientData.challenge !== 'string'
+        ) {
+            return { success: false, error: 'Invalid client data' };
+        }
+        const challenge = consumePasskeyChallenge(clientData.challenge.replace(/=+$/, ''));
         if (!challenge || challenge.type !== 'register' || challenge.discordID !== discordID) {
             return { success: false, error: 'Challenge expired or invalid. Please try again.' };
         }
@@ -1094,7 +1137,15 @@ exports.verifyPasskey = async function (discordID, type, response) {
         } catch {
             return { success: false, error: 'Invalid client data' };
         }
-        const challenge = consumePasskeyChallenge((clientData.challenge || '').replace(/=+$/, ''));
+        if (
+            typeof response.id !== 'string' ||
+            !clientData ||
+            typeof clientData !== 'object' ||
+            typeof clientData.challenge !== 'string'
+        ) {
+            return { success: false, error: 'Invalid client data' };
+        }
+        const challenge = consumePasskeyChallenge(clientData.challenge.replace(/=+$/, ''));
         if (!challenge || challenge.type !== 'login') {
             return { success: false, error: 'Challenge expired or invalid. Please try again.' };
         }

@@ -309,7 +309,8 @@ function toLocalPath(target, fallback = '/') {
  */
 function getBaseUrl(req) {
     const scheme = req.socket && req.socket.encrypted ? 'https' : 'http';
-    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+    const host =
+        lastHeaderValue(req.headers['x-forwarded-host']) || req.headers.host || 'localhost';
     return scheme + '://' + host;
 }
 

@@ -18,6 +18,7 @@ const {
     loadAndRenderPageTemplate,
     getTemplate,
     generateSEOMetadata,
+    neutralizePlaceholders,
 } = require('./utils');
 
 // Templates for viewing the channels in a server
@@ -225,7 +226,9 @@ async function processServerChannels(server, member, response, sessionParam) {
         }
 
         // Replace the channel list in the response
-        response = renderTemplate(response, { CHANNEL_LIST: channelList });
+        response = renderTemplate(response, {
+            CHANNEL_LIST: neutralizePlaceholders(channelList),
+        });
     } catch (err) {
         console.error('Error processing server channels:', err);
         response = renderTemplate(response, { CHANNEL_LIST: server_list_only_template });
@@ -327,7 +330,7 @@ exports.processServer = async function (bot, req, res, args, discordID) {
 
         let response = server_template;
         const templateData = {
-            SERVER_LIST: serverList,
+            SERVER_LIST: neutralizePlaceholders(serverList),
             USER_ID: discordID,
             USER_NAME: escape(username),
         };
@@ -359,7 +362,7 @@ exports.processServer = async function (bot, req, res, args, discordID) {
                 });
             } else {
                 response = renderTemplate(response, { DISCORD_NAME: '' });
-                response = renderTemplate(response, { CHANNEL_LIST: 'Invalid channel!' });
+                response = renderTemplate(response, { CHANNEL_LIST: 'Invalid server!' });
             }
         } else {
             // If no specific server is selected, choose template based on whether user has servers
@@ -447,7 +450,7 @@ exports.processServer = async function (bot, req, res, args, discordID) {
         res.end(response);
     } catch (err) {
         console.error(err);
-        res.writeHead(500);
+        res.writeHead(500, { 'Content-Type': 'text/html' });
         res.end(
             'An error occurred. Please email admin@discross.net or contact us on our Discord server. Make sure to let us know where you had found the error'
         );

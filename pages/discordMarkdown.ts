@@ -369,7 +369,7 @@ function renderDiscordMarkdown(text, options: { barColor?: string; timezone?: st
     final = final.replace(
         /<a\s+href="https?:\/\/(?:www\.)?(x0\.at)\/([^"]+)"/gi,
         (match, host, path) => {
-            const rawUrl = `https://${host}/${path}`;
+            const rawUrl = `https://${host}/${path.replace(/&amp;/g, '&')}`;
             const proxied = `/fileProxy/external/${Buffer.from(rawUrl).toString('base64')}`;
             return `<a href="${proxied}"`;
         }

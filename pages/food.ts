@@ -18,6 +18,7 @@ const {
 const API_TIMEOUT_MS = 15000;
 const VERIFICATION_CODE_MIN = 100000;
 const VERIFICATION_CODE_MAX = 999999;
+const pizzaVerifyAttempts = new Map();
 
 // Domino's fronts its API with Akamai, which 403s requests from datacenter IPs
 // (our server is in a Hetzner datacenter, not a residential/US range). Routing
@@ -1388,11 +1389,14 @@ exports.handlePost = async function (bot, req, res, discordID, body) {
             city: (params.city || '').slice(0, 50),
             region: (params.region || '').slice(0, 2).toUpperCase(),
             postalCode: (params.postalCode || '').replace(/[^a-zA-Z0-9 -]/g, '').slice(0, 10),
-            tip: Math.min(
-                parseFloat(params.tip_custom) > 0
-                    ? parseFloat(params.tip_custom)
-                    : parseFloat(params.tip) || 0,
-                100
+            tip: Math.max(
+                0,
+                Math.min(
+                    parseFloat(params.tip_custom) > 0
+                        ? parseFloat(params.tip_custom)
+                        : parseFloat(params.tip) || 0,
+                    100
+                )
             ),
         };
         const checkoutCookie = encodeBase64Json(checkoutData);
@@ -1419,6 +1423,30 @@ exports.handlePost = async function (bot, req, res, discordID, body) {
 
     // --- Place order ---
     if (subpath === 'place-order') {
+        const now = Date.now();
+        const attemptWindow = 10 * 60 * 1000;
+        if (pizzaVerifyAttempts.size > 5000) {
+            for (const [k, v] of pizzaVerifyAttempts) {
+                if (v.resetAt <= now) pizzaVerifyAttempts.delete(k);
+            }
+        }
+        let bucket = pizzaVerifyAttempts.get(discordID);
+        if (!bucket || bucket.resetAt <= now) {
+            bucket = { count: 0, resetAt: now + attemptWindow };
+            pizzaVerifyAttempts.set(discordID, bucket);
+        }
+        if (bucket.count >= 5) {
+            res.writeHead(302, {
+                Location: buildRedirect('/food/verify', [
+                    'error=' +
+                        encodeURIComponent(
+                            'Too many invalid attempts. Please wait a few minutes and try again.'
+                        ),
+                ]),
+            });
+            return res.end();
+        }
+
         const code = (params.code || '').replace(/[^0-9]/g, '').slice(0, 6);
         const verification = auth.querySingle(
             'SELECT * FROM pizza_verifications WHERE discordID=? AND code=? AND expires > ?',
@@ -1426,6 +1454,7 @@ exports.handlePost = async function (bot, req, res, discordID, body) {
         );
 
         if (!verification) {
+            bucket.count += 1;
             res.writeHead(302, {
                 Location: buildRedirect('/food/verify', [
                     'error=' + encodeURIComponent('Invalid or expired verification code.'),
@@ -1433,6 +1462,7 @@ exports.handlePost = async function (bot, req, res, discordID, body) {
             });
             return res.end();
         }
+        pizzaVerifyAttempts.delete(discordID);
 
         const checkoutData = (() => {
             try {
@@ -1821,6 +1851,11 @@ exports.foodProxy = async function (req, res) {
                 )
                 .on('timeout', () => upstream.destroy(new Error('foodProxy request timed out')))
                 .on('error', reject);
+            const onClose = () => {
+                if (!upstream.destroyed) upstream.destroy();
+            };
+            res.once('close', onClose);
+            upstream.once('close', () => res.removeListener('close', onClose));
         });
     } catch (e) {
         console.error('foodProxy error:', e.message);

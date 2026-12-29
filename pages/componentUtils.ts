@@ -120,11 +120,14 @@ function renderButton(button, ctx) {
         renderComponentEmoji(button.emoji, ctx) +
         (button.label ? escape(normalizeWeirdUnicode(button.label)) : '');
     if (button.style === 5 && button.url) {
-        return render('components/link-button', {
-            URL: escape(proxyExternalFileUrl(button.url)),
-            LABEL: label,
-            DISABLED: button.disabled ? ' component-disabled' : '',
-        });
+        const safeUrl = proxyExternalFileUrl(button.url);
+        if (safeUrl) {
+            return render('components/link-button', {
+                URL: escape(safeUrl),
+                LABEL: label,
+                DISABLED: button.disabled ? ' component-disabled' : '',
+            });
+        }
     }
     return render('components/button', {
         STYLE: style,
@@ -176,11 +179,14 @@ function renderFile(file, ctx) {
     const url = resolveMedia(file.file, ctx.item);
     if (!url) return '';
     const attachment = findAttachmentByUrl(url, ctx.item);
-    const name =
-        file.name ||
-        attachment?.name ||
-        attachment?.filename ||
-        decodeURIComponent(url.split('?')[0].split('/').pop() || 'file');
+    const rawName = url.split('?')[0].split('/').pop() || 'file';
+    let decodedName = rawName;
+    try {
+        decodedName = decodeURIComponent(rawName);
+    } catch {
+        // Keep raw filename segment if percent-encoding is malformed.
+    }
+    const name = file.name || attachment?.name || attachment?.filename || decodedName;
     const size = file.size ?? attachment?.size ?? 0;
     return render('components/file', {
         CONTENT: ctx.renderFileCard(name, size, proxyMediaUrl(url, false)),

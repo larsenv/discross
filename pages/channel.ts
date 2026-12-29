@@ -178,11 +178,10 @@ exports.processChannel = async function processChannel(bot, req, res, args, disc
         const inputHtml = !botMember
             .permissionsIn(chnl)
             .has(PermissionFlagsBits.ManageWebhooks, true)
-            ? render('channel/input-disabled', {
-                  COLOR: boxColor,
-                  "You don't have permission to send messages in this channel.":
-                      "Discross bot doesn't have the Manage Webhooks permission",
-              })
+            ? render('channel/input-disabled', { COLOR: boxColor }).replace(
+                  "You don't have permission to send messages in this channel.",
+                  "Discross bot doesn't have the Manage Webhooks permission"
+              )
             : member.permissionsIn(chnl).has(PermissionFlagsBits.SendMessages, true)
               ? render('channel/input', { COLOR: boxColor })
               : render('channel/input-disabled', { COLOR: boxColor });

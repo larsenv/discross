@@ -30,12 +30,15 @@ function decodeBmpToRgba(bmpBuf) {
     if (bpp !== 24 && bpp !== 32) {
         throw new Error('Unsupported BMP bpp: ' + bpp);
     }
-    if (width <= 0 || height <= 0 || width > 4096 || height > 4096 || offset >= bmpBuf.length) {
+    if (width <= 0 || height <= 0 || width > 2048 || height > 2048 || offset >= bmpBuf.length) {
         throw new Error(`Invalid BMP dimensions: ${width}x${height}`);
     }
 
     const bytesPerPixel = bpp / 8;
     const rowSize = Math.floor((bpp * width + 31) / 32) * 4;
+    if (offset + rowSize * (height - 1) + width * bytesPerPixel > bmpBuf.length) {
+        throw new Error('Truncated BMP pixel data');
+    }
     const rgbaBuf = Buffer.alloc(width * height * 4);
     const isTopDown = heightRaw < 0;
 
