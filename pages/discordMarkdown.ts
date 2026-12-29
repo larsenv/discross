@@ -9,6 +9,7 @@ const md = require('markdown-it')({
 // markdown-it 15 stopped linking scheme-less URLs (www.example.com) by default.
 md.linkify.set({ fuzzyLink: true });
 const hljs = require('highlight.js');
+const { PROXIED_UPLOAD_HOSTS } = require('../src/uploadHost');
 
 // Color map from highlight.js token classes to atom-one-dark hex colors.
 const HLJS_INLINE_STYLES = {
@@ -369,8 +370,9 @@ function renderDiscordMarkdown(text, options: { barColor?: string; timezone?: st
         '<a href="/channels/$1/$2"'
     );
     final = final.replace(
-        /<a\s+href="https?:\/\/(?:www\.)?(x0\.at)\/([^"]+)"/gi,
+        /<a\s+href="https?:\/\/(?:www\.)?([a-z0-9.-]+)\/([^"]+)"/gi,
         (match, host, path) => {
+            if (!PROXIED_UPLOAD_HOSTS.includes(host.toLowerCase())) return match;
             const rawUrl = `https://${host}/${path}`;
             const proxied = `/fileProxy/external/${Buffer.from(rawUrl).toString('base64')}`;
             return `<a href="${proxied}"`;
