@@ -62,7 +62,7 @@ mv secrets/database.db db/discross.db
 
 Make sure the following are installed:
 
-- Node.js
+- Node.js 22.12 or newer
 - Python
 - Visual Studio Build Tools
 

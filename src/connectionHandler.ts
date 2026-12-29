@@ -9,9 +9,11 @@ const auth = require('./authentication');
 
 // Initialize Redis clients for session storage and pub/sub
 const redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
-const redis = new Redis(redisUrl);
-const pub = new Redis(redisUrl);
-const sub = new Redis(redisUrl);
+// ioredis 6 defaults to RESP3, which needs Redis 6+. Stay on RESP2 so older servers keep working.
+const redisOptions = { protocol: 2 };
+const redis = new Redis(redisUrl, redisOptions);
+const pub = new Redis(redisUrl, redisOptions);
+const sub = new Redis(redisUrl, redisOptions);
 
 // Suppress unhandled error events if Redis is not running locally
 redis.on('error', () => {});

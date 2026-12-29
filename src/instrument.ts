@@ -5,8 +5,7 @@ const Sentry = require('@sentry/node');
 if (process.env.SENTRY_DSN) {
     Sentry.init({
         dsn: process.env.SENTRY_DSN,
-        // Send default PII data (e.g. IP address) with error reports
-        sendDefaultPii: true,
+        // Sentry 11 collects default PII (e.g. IP address) unless `dataCollection` says otherwise.
         integrations: [
             Sentry.captureConsoleIntegration({
                 levels: ['error'],

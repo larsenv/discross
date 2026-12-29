@@ -6,6 +6,8 @@ const md = require('markdown-it')({
     linkify: true,
     html: false,
 }).disable(['blockquote']);
+// markdown-it 15 stopped linking scheme-less URLs (www.example.com) by default.
+md.linkify.set({ fuzzyLink: true });
 const hljs = require('highlight.js');
 
 // Color map from highlight.js token classes to atom-one-dark hex colors.
