@@ -237,8 +237,8 @@ exports.processStocks = async function processStocks(req, res) {
         ? `Stock Quote (${ticker}) - Discross`
         : 'Stock Market Indices - Discross';
     const seoDescription = ticker
-        ? `View live stock market quotes and data for ${ticker} on Discross, the universal Discord client.`
-        : 'View live stock market index data and major indices on Discross, the universal Discord client.';
+        ? `Stock quote and market data for ${ticker}, in a light page that loads on old browsers and game consoles.`
+        : 'Stock quotes and major market indices, in a light page that loads on old browsers and game consoles.';
 
     const response = renderTemplate(stocks_template, {
         WHITE_THEME_ENABLED: themeClass,

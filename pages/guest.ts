@@ -132,6 +132,7 @@ exports.processGuestChannel = async function processGuestChannel(bot, req, res, 
             SEO_METADATA: generateSEOMetadata(req, {
                 title: pageTitle,
                 description: 'Join a public Discord channel as a guest on Discross.',
+                noindex: true,
             }),
         });
         res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -200,6 +201,7 @@ exports.processGuestChannel = async function processGuestChannel(bot, req, res, 
             SEO_METADATA: generateSEOMetadata(req, {
                 title: pageTitle,
                 description: seoDescription,
+                noindex: true,
             }),
         });
         res.writeHead(200, { 'Content-Type': 'text/html' });

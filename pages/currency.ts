@@ -240,7 +240,7 @@ exports.processCurrency = async function processCurrency(req, res) {
         : logged_out_template;
 
     const pageTitle = `Currency Converter (${base}) - Discross`;
-    const seoDescription = `Live currency exchange rates and converter for ${base} and major global currencies on Discross, the universal Discord client.`;
+    const seoDescription = `Currency converter with exchange rates for ${base} and other major currencies, in a light page that loads on old browsers and game consoles.`;
 
     const response = renderTemplate(currency_template, {
         WHITE_THEME_ENABLED: themeClass,

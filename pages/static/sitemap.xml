@@ -46,6 +46,16 @@
       <priority>0.5</priority>
    </url>
    <url>
+      <loc>https://discross.net/register.html</loc>
+      <changefreq>monthly</changefreq>
+      <priority>0.5</priority>
+   </url>
+   <url>
+      <loc>https://discross.net/login.html</loc>
+      <changefreq>monthly</changefreq>
+      <priority>0.5</priority>
+   </url>
+   <url>
       <loc>https://discross.net/privacy.html</loc>
       <changefreq>monthly</changefreq>
       <priority>0.3</priority>

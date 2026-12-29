@@ -20,6 +20,7 @@ exports.serve404 = function (req, res, message, backUrl, backLabel) {
         SEO_METADATA: generateSEOMetadata(req, {
             title: pageTitle,
             description: 'The page you are looking for does not exist on Discross.',
+            noindex: true,
         }),
     });
     res.writeHead(404, { 'Content-Type': 'text/html' });

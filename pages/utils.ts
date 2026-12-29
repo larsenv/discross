@@ -303,17 +303,88 @@ function toLocalPath(target, fallback = '/') {
     }
 }
 
+/**
+ * The address this request came in on, for redirects. Old devices stay on http:
+ * most of them can't open the https site at all.
+ */
 function getBaseUrl(req) {
     const scheme = req.socket && req.socket.encrypted ? 'https' : 'http';
     const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
     return scheme + '://' + host;
 }
 
+// A proxy may append to these headers, so only the last value is sure to be ours:
+// the ones before it can come from the client.
+function lastHeaderValue(value) {
+    return (
+        String(value || '')
+            .split(',')
+            .pop() ?? ''
+    ).trim();
+}
+
+/**
+ * The site address to give search engines and link previews. Use it for metadata
+ * only, never for redirects or links (see getBaseUrl).
+ *
+ * discross.net answers on both http and https, and a reverse proxy ends the TLS
+ * connection before it gets here, so the connection's own scheme is always http.
+ * discross.net is therefore always named as https.
+ *
+ * @param {object} req - Node.js IncomingMessage.
+ * @returns {string}
+ */
+function getPublicUrl(req) {
+    const host =
+        lastHeaderValue(req.headers['x-forwarded-host']) || req.headers.host || 'localhost';
+    if (/^(?:[a-z0-9-]+\.)*discross\.net(?::\d+)?$/i.test(host)) return 'https://discross.net';
+
+    const isHttps =
+        req.socket?.encrypted ||
+        lastHeaderValue(req.headers['x-forwarded-proto']).toLowerCase() === 'https';
+    return (isHttps ? 'https://' : 'http://') + host;
+}
+
+// Public pages that answer on more than one path, by first path segment, and the
+// one address search engines should list. These match the paths in sitemap.xml.
+const CANONICAL_PATHS = new Map([
+    ['', '/'],
+    ['index', '/'],
+    ['index.html', '/'],
+    ['wii', '/'],
+    ['login', '/login.html'],
+    ['login.html', '/login.html'],
+    ['register', '/register.html'],
+    ['register.html', '/register.html'],
+    ['privacy', '/privacy.html'],
+    ['privacy.html', '/privacy.html'],
+    ['terms', '/terms.html'],
+    ['terms.html', '/terms.html'],
+    ['credits', '/credits.html'],
+    ['credits.html', '/credits.html'],
+    ['weather', '/weather'],
+    ['sports', '/sports'],
+    ['stocks', '/stocks'],
+    ['currency', '/currency'],
+    ['tv', '/tv'],
+    ['movies', '/movies'],
+    ['search', '/search'],
+]);
+
+function getCanonicalPath(req) {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    return CANONICAL_PATHS.get(pathname.split('/')[1]) || pathname.replace(/\/+$/, '') || '/';
+}
+
+const SITE_TITLE = 'Discross - Use Discord on Old Browsers and Retro Consoles';
+const SITE_DESCRIPTION =
+    'Discross lets you use Discord in almost any web browser, including Nintendo 3DS, DSi, Wii, PSP, PS3, Dreamcast, Kindle and Windows 95, 98 and XP. Free and open source.';
+
 /**
  * Generates SEO metadata HTML (meta tags, JSON-LD, canonical).
  *
  * @param {object} req - Node.js IncomingMessage.
- * @param {object} options - SEO options (title, description, canonical, type, image).
+ * @param {object} options - SEO options (title, description, type, image, noindex).
  * @returns {string}
  */
 function generateSEOMetadata(
@@ -321,30 +392,24 @@ function generateSEOMetadata(
     options: {
         title?: string;
         description?: string;
-        canonical?: string;
         type?: string;
         image?: string;
         noindex?: boolean;
-        schemaType?: string;
-        schemaExtra?: Record<string, any>;
     } = {}
 ) {
-    const baseUrl = getBaseUrl(req);
-    const path = new URL(req.url, 'http://localhost').pathname;
+    const baseUrl = getPublicUrl(req);
+    const path = getCanonicalPath(req);
     const url = baseUrl + path;
 
-    const title = options.title || 'Discross - Use Discord Anywhere';
-    const description =
-        options.description ||
-        'Discross is a bot designed to view Discord work on any device with a basic HTML web browser. Access Discord on retro consoles, old computers, and modern devices.';
-    const canonical = options.canonical || url;
+    const title = options.title || SITE_TITLE;
+    const description = options.description || SITE_DESCRIPTION;
     const type = options.type || 'website';
     const image = options.image || baseUrl + '/resources/logo_full.png';
     const siteName = 'Discross';
 
     let html = `
     <meta name="description" content="${escapeHtml(description)}" />
-    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <link rel="canonical" href="${escapeHtml(url)}" />
     ${options.noindex ? '<meta name="robots" content="noindex" />' : ''}
 
     <!-- Open Graph -->
@@ -362,26 +427,41 @@ function generateSEOMetadata(
     <meta name="twitter:image" content="${escapeHtml(image)}" />
     `;
 
-    // JSON-LD Structured Data
-    const jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': options.schemaType || 'WebApplication',
+    // JSON-LD structured data: the home page describes the site and the app, and
+    // every other page describes itself as a part of that site.
+    const homeUrl = baseUrl + '/';
+    const website = {
+        '@type': 'WebSite',
+        '@id': homeUrl + '#website',
         name: siteName,
-        url: baseUrl,
-        description: description,
-        applicationCategory: 'CommunicationApplication',
-        operatingSystem: 'Any with a web browser',
-        softwareVersion: '1.0.0',
-        offers: {
-            '@type': 'Offer',
-            price: '0',
-            priceCurrency: 'USD',
-        },
+        url: homeUrl,
     };
-
-    if (options.schemaExtra) {
-        Object.assign(jsonLd, options.schemaExtra);
-    }
+    const jsonLd =
+        path === '/'
+            ? {
+                  '@context': 'https://schema.org',
+                  '@graph': [
+                      website,
+                      {
+                          '@type': 'WebApplication',
+                          name: siteName,
+                          url: homeUrl,
+                          description,
+                          image,
+                          applicationCategory: 'CommunicationApplication',
+                          operatingSystem: 'Any with a web browser',
+                          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                      },
+                  ],
+              }
+            : {
+                  '@context': 'https://schema.org',
+                  '@type': 'WebPage',
+                  name: title,
+                  url,
+                  description,
+                  isPartOf: website,
+              };
 
     // The page's own query string (e.g. a weather city) reaches this JSON, so keep
     // '</script>' and HTML comments from ending the block early.
@@ -1063,6 +1143,8 @@ module.exports = {
     isValidSnowflake,
     isBotReady,
     getBaseUrl,
+    SITE_TITLE,
+    SITE_DESCRIPTION,
     toLocalPath,
     parseCookies,
     getPageThemeAttr,

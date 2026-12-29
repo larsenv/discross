@@ -29,7 +29,7 @@ exports.processDrawTest = function processDrawTest(req, res) {
         WHITE_THEME_ENABLED: themeClass,
         CHANNEL_ID: channelID,
         PAGE_TITLE: 'Old 3DS single-canvas draw test - Discross',
-        SEO_METADATA: '',
+        SEO_METADATA: '<meta name="robots" content="noindex" />',
     });
 
     // Inline draw.js for the same reason draw.ts does: on Wii/DSi Opera 9 an

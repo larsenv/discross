@@ -787,7 +787,7 @@ exports.processMovies = async function processMovies(req, res, discordID) {
     }
 
     const pageTitle = `Movies & TV (${tab.label}) - Discross`;
-    const seoDescription = `Browse popular ${tab.label} and ratings from Rotten Tomatoes on Discross, the universal Discord client.`;
+    const seoDescription = `${tab.label} with ratings from Rotten Tomatoes, in a light page that loads on old browsers and game consoles.`;
 
     const final = renderTemplate(templates.movies, {
         WHITE_THEME_ENABLED: theme.themeClass,
