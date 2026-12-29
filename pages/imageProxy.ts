@@ -24,8 +24,10 @@ function isPrivateIp(ip) {
     if (type === 6) {
         const lower = ip.toLowerCase();
         if (lower === '::1' || lower === '::') return true;
-        if (/^fe[89ab]/.test(lower) || lower.startsWith('fc') || lower.startsWith('fd'))
-            return true; // link-local fe80::/10, unique-local fc00::/7
+        if (/^fe[89abcdef]/.test(lower) || lower.startsWith('fc') || lower.startsWith('fd'))
+            return true; // link-local fe80::/10, site-local fec0::/10, unique-local fc00::/7
+        // Teredo (2001:0000::/32) embeds an IPv4 address.
+        if (/^2001:0{0,4}:/.test(lower)) return true;
         // 6to4 (2002::/16) also embeds an IPv4 destination; nothing public needs it.
         if (lower.startsWith('2002:')) return true;
         // NAT64 (64:ff9b::/96) embeds an IPv4 destination the gateway will reach.
@@ -209,6 +211,8 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
             'Content-Type': contentType,
             'Content-Length': cachedBuffer.length,
             'Cache-Control': CACHE_CONTROL,
+            'Content-Security-Policy': "default-src 'none'; sandbox",
+            'X-Content-Type-Options': 'nosniff',
             Vary: 'Accept, User-Agent',
         });
         res.end(cachedBuffer);
@@ -249,7 +253,7 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
         },
     };
 
-    protocol
+    const upstream = protocol
         .get(parsedUpstreamUrl.href, options, (proxyRes) => {
             // If the upstream server returned an error, return a 1x1 transparent GIF so the
             // browser renders nothing rather than showing a broken image or error text.
@@ -276,16 +280,26 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
             }
             const chunks = [];
             let receivedBytes = 0;
+            let oversized = false;
             proxyRes.on('data', (chunk) => {
                 receivedBytes += chunk.length;
                 if (receivedBytes > MAX_UPSTREAM_BYTES) {
-                    proxyRes.destroy(new Error('Upstream image too large'));
+                    oversized = true;
+                    proxyRes.destroy();
+                    if (!res.headersSent) {
+                        res.writeHead(200, {
+                            'Content-Type': 'image/gif',
+                            'Content-Length': EMPTY_GIF.length,
+                        });
+                        res.end(EMPTY_GIF);
+                    }
                     return;
                 }
                 chunks.push(chunk);
             });
             proxyRes
                 .on('end', async () => {
+                    if (oversized || res.headersSent) return;
                     const buffer = Buffer.concat(chunks);
                     if (!buffer || buffer.length === 0) {
                         res.writeHead(200, {
@@ -334,6 +348,8 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
                             'Content-Type': contentType,
                             'Content-Length': processedBuffer.length,
                             'Cache-Control': CACHE_CONTROL,
+                            'Content-Security-Policy': "default-src 'none'; sandbox",
+                            'X-Content-Type-Options': 'nosniff',
                             Vary: 'Accept, User-Agent',
                         });
                         res.end(processedBuffer);
@@ -343,13 +359,19 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
                         res.writeHead(200, {
                             'Content-Type': fallbackType,
                             'Content-Length': buffer.length,
+                            'Content-Security-Policy': "default-src 'none'; sandbox",
+                            'X-Content-Type-Options': 'nosniff',
                         });
                         res.end(buffer);
                     }
                 })
                 .on('error', (err) => {
+                    if (oversized) return;
                     console.log('Error fetching image:', err.message || err);
-                    if (res.headersSent) return;
+                    if (res.headersSent) {
+                        res.destroy();
+                        return;
+                    }
                     res.writeHead(500, { 'Content-Type': 'text/html' });
                     if (
                         (err.message || err).toString().includes('error reading from remote stream')
@@ -365,7 +387,10 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
         })
         .on('error', (err) => {
             console.log('Image proxy request error:', err.message || err);
-            if (res.headersSent) return;
+            if (res.headersSent) {
+                res.destroy();
+                return;
+            }
             res.writeHead(500, { 'Content-Type': 'text/html' });
             if ((err.message || err).toString().includes('error reading from remote stream')) {
                 res.end(getTemplate('proxy-timeout-error', 'misc'));
@@ -373,6 +398,7 @@ exports.imageProxy = async function imageProxy(req, res, URL, fullSize = false) 
                 res.end(getTemplate('generic-error', 'misc'));
             }
         });
+    res.on('close', () => upstream.destroy());
 };
 
 exports.isSafePublicUrl = isSafePublicUrl;

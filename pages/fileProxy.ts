@@ -76,6 +76,7 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
     reqHeaders['User-Agent'] = 'Discross/1.0';
 
     const client = normalizedUrl.startsWith('http:') ? http : https;
+    let onClose = () => {};
     const upstream = client.get(
         normalizedUrl,
         { headers: reqHeaders, lookup: safeLookup, timeout: UPSTREAM_IDLE_TIMEOUT_MS },
@@ -84,6 +85,7 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
                 [301, 302, 303, 307, 308].includes(proxyRes.statusCode) &&
                 proxyRes.headers['location']
             ) {
+                res.removeListener('close', onClose);
                 proxyRes.destroy();
                 try {
                     const nextUrl = new URL(proxyRes.headers['location'], normalizedUrl).href;
@@ -100,6 +102,7 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
             const responseHeaders = {
                 'Content-Type': safeContentType(proxyRes.headers['content-type']),
                 'Content-Security-Policy': "default-src 'none'; sandbox",
+                'X-Content-Type-Options': 'nosniff',
             };
             // Forward headers that matter for streaming / seeking
             if (proxyRes.headers['content-length'])
@@ -121,7 +124,8 @@ exports.fileProxy = async function fileProxy(res, urlStr, req, redirects = 0) {
 
     // Stop pulling from the origin as soon as the visitor goes away (a seek in
     // a video, a closed tab) or the origin stalls.
-    res.on('close', () => upstream.destroy());
+    onClose = () => upstream.destroy();
+    res.on('close', onClose);
     upstream.on('timeout', () => upstream.destroy(new Error('Upstream file request timed out')));
     upstream.on('error', (err) => {
         console.error('Error fetching file:', err);

@@ -620,6 +620,11 @@ async function handlePost(req, res) {
 
                 if (type === 'login') {
                     // For login, we need to lookup discordID from credential ID
+                    if (typeof data.id !== 'string' || !data.id) {
+                        res.writeHead(400, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ success: false, error: 'Missing credential ID' }));
+                        return;
+                    }
                     const passkey = auth.querySingle(
                         'SELECT discordID FROM passkeys WHERE credentialID = ?',
                         [data.id]
@@ -640,7 +645,7 @@ async function handlePost(req, res) {
                         });
                         res.end(JSON.stringify({ success: true, sessionID: sessionID }));
                     } else {
-                        res.writeHead(result.success ? 200 : 500, {
+                        res.writeHead(result.success ? 200 : 400, {
                             'Content-Type': 'application/json',
                         });
                         res.end(JSON.stringify(result));
@@ -697,9 +702,9 @@ async function handleGet(req, res) {
                     }
 
                     if (discordID || type === 'login') {
-                        const host =
+                        const rawHost =
                             req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
-                        const rpId = host.split(':')[0];
+                        const rpId = String(rawHost).split(',')[0].trim().split(':')[0];
                         const options = auth.getPasskeyOptions(discordID, type, rpId);
                         res.writeHead(200, { 'Content-Type': 'application/json' });
                         res.end(JSON.stringify(options));
@@ -1111,8 +1116,8 @@ async function handleDiscordOAuth(req, res, parsedurl) {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 signal: AbortSignal.timeout(15000),
             });
-            const tokenData = await tokenResponse.json();
-            if (!tokenData.access_token) {
+            const tokenData = await tokenResponse.json().catch(() => ({}));
+            if (!tokenResponse.ok || !tokenData.access_token) {
                 // invalid_grant just means the code expired or was already used; not a bug.
                 const logFn =
                     tokenData && tokenData.error === 'invalid_grant' ? console.warn : console.error;

@@ -62,7 +62,8 @@ async function handleServerIcon(bot, res, serverID, iconHash, theme = 'dark') {
     }
 
     const iconDir = path.resolve('pages/static/ico/server', serverID);
-    const iconPath = path.resolve(iconDir, `${iconHash}.gif`);
+    const normalizedHash = iconHash.replace(/^a_/, '');
+    const iconPath = path.resolve(iconDir, `${normalizedHash}.gif`);
 
     // Check if icon exists locally
     if (fs.existsSync(iconPath)) {

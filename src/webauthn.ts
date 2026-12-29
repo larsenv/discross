@@ -38,7 +38,11 @@ function decodeCBOR(buf, offset = 0, depth = 0) {
         offset += 4;
     } else if (info === 27) {
         if (offset + 8 > buf.length) throw new Error('CBOR buffer truncated');
-        length = Number(buf.readBigUInt64BE(offset));
+        const big = buf.readBigUInt64BE(offset);
+        if (big > BigInt(Number.MAX_SAFE_INTEGER)) {
+            throw new Error('CBOR integer exceeds safe range');
+        }
+        length = Number(big);
         offset += 8;
     } else if (info > 27) {
         throw new Error('Unsupported CBOR additional info: ' + info);
@@ -260,11 +264,16 @@ function verifyAssertion(response, expected) {
 }
 
 function assertOrigin(origin, rpId) {
-    let host;
+    let parsed;
     try {
-        host = new URL(origin).hostname;
+        parsed = new URL(origin);
     } catch {
         throw new Error('Invalid origin');
+    }
+    const host = parsed.hostname;
+    const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+    if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+        throw new Error(`Invalid origin protocol: ${parsed.protocol}`);
     }
     // The RP ID must equal or be a registrable suffix of the origin host.
     if (host !== rpId && !host.endsWith('.' + rpId)) {
