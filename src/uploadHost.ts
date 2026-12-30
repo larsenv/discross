@@ -6,9 +6,11 @@
 const UPLOAD_HOST = 'pomf2.lain.la';
 const PROXIED_UPLOAD_HOSTS = [UPLOAD_HOST, 'x0.at'];
 
+const escapeRegExp = (value) => value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
 const isUploadHostUrl = (url) =>
     PROXIED_UPLOAD_HOSTS.some((host) =>
-        new RegExp(`^https?://(?:www\\.)?${host.replace(/\./g, '\\.')}/`, 'i').test(url)
+        new RegExp(`^https?://(?:www\\.)?${escapeRegExp(host)}/`, 'i').test(url)
     );
 
 module.exports = { UPLOAD_HOST, PROXIED_UPLOAD_HOSTS, isUploadHostUrl };
